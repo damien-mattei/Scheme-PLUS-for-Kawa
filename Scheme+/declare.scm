@@ -1,6 +1,10 @@
+;; Translated from Scheme+ for Guile (declare.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (declare.rkt) for Guile.
+
 ;; This file is part of Scheme+
 
-;; Copyright 2021-2024 Damien MATTEI
+;; Copyright 2021 Damien MATTEI
 
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -15,18 +19,32 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-(define-library (Scheme+ declare) ; R7RS
 
-  (import (kawa base))
+;; code from r6rs version
 
-  (export declare)
+(define-library (Scheme+ declare)
 
-;; (declare ls dyn) ;; declare multiple variables
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat))
 
-(define-syntax declare
-  (syntax-rules ()
-    ((_ var1 ...) (begin
+  (export
+	declare)
+
+  
+
+  ;; (declare ls dyn) ;; declare multiple variables
+
+  (define-syntax declare
+    (syntax-rules ()
+      ((_ var1 ...) (begin
 		      (define var1 '())
-		      ...))))) ; end module
+		      ...))))
 
 
+  
+
+
+ ; end library
+
+) ; end library

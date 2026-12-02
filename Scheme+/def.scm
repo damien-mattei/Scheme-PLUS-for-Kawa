@@ -1,7 +1,11 @@
+;; Translated from Scheme+ for Guile (def.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (def.rkt) for Guile.
+
 
 ;; This file is part of Scheme+
 
-;; Copyright 2021-2024 Damien MATTEI
+;; Copyright 2021-2025 Damien MATTEI
 
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -17,110 +21,39 @@
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-(define-library (Scheme+ def) ; R7RS
-
-  (import (kawa base)
-	  (Scheme+ rec))
-
-  (export def
-	  <+ +>
-	  ⥆ ⥅
-	  :+ +:)
-
-
-;; #|kawa:57|# 
-;; #|kawa:58|# (define r 2)
-;; #|kawa:59|# (if-defined r 'defined (define r 7))
-;;if-defined : where=#t
-;; id=r
-;; (if-defined r 'defined (define r 7))
-;; defined
-;; #|kawa:60|# r
-;; 2
-;; #|kawa:61|# (defined-symbol? r)
-;; #t
-;; #|kawa:62|# (defined-symbol? t)
-;; /dev/tty:62:18: warning - no declaration seen for t
-;; defined-symbol? : undefined
-;; #f
-;; #|kawa:63|# (let ((k 7)) (defined-symbol? k))
-;; #t
-;;
-
-;; (define-syntax defined-symbol?
-;;   (syntax-rules ()
-;;     ((_ x) (call-with-current-continuation 
-;; 	    (lambda (exit)
-;; 	      (with-exception-handler
-;; 	       (lambda (e)
-;; 		 (display "defined-symbol? : undefined") (newline)
-;; 		 (exit #f)) ; eval failed => not defined
-;; 	       (lambda ()
-;; 		 (eval x (interaction-environment))
-;; 		 #t))))))) ; eval suceeded => defined
 
 
 
-;; mattei@acer:~$ kawa
-;; #|kawa:1|# (define-syntax defined-symbol?
-;;   (syntax-rules ()
-;;     ((_ x) (call-with-current-continuation 
-;; 	    (lambda (exit)
-;; 	      (with-exception-handler
-;; 	       (lambda (e)
-;; 		 (display "defined-symbol? : undefined") (newline)
-;; 		 (exit #f)) ; eval failed => not defined
-;; 	       (lambda ()
-;; 		 (eval x (interaction-environment))
-;; 		 #t)))))))#|.....2|# #|.....3|# #|.....4|# #|.....5|# #|.....6|# #|.....7|# #|.....8|# #|.....9|# #|....10|# #|....11|# 
-;; #|kawa:12|# (define rv (defined-symbol? 'r)
-;; #|.....13|# )
-;; defined-symbol? : undefined
-;; #|kawa:14|# rv
-;; #|kawa:15|# (display rv)
-;; #f
-;; #|kawa:16|# 
-;; #|kawa:17|# 3
+(define-library (Scheme+ def)
+
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat)
+	(Scheme+ nfx)
+	(Scheme+ return))
+
+  (export
+	def
+	return
+	return-rec)
 
 
-;; #|kawa:86|# (define k 0)
-;; #|kawa:87|# (let loop () (if (< k 4) (let () (display k) (newline) (<- k (+ k 1)) (loop))))
-;; if-defined : where=#t
-;; id=k
-;; 0
-;; 1
-;; 2
-;; 3
-;; #|kawa:88|# (let () (define k 0) (let loop () (if (< k 4) (let () (display k) (newline) (<- k (+ k 1)) (loop)))))
-;; if-defined : where=#t
-;; id=k
-;; 0
-;; 1
-;; 2
-;; 3
-;; #|kawa:89|# (let () (define s 0) (let loop () (if (< s 4) (let () (display s) (newline) (<- s (+ s 1)) (loop)))))
-;; if-defined : where=#t
-;; id=s
-;; 0
-;; 1
-;; 2
-;; 3
-;; #|kawa:90|# (let ((s 0)) (let loop () (if (< s 4) (let () (display s) (newline) (<- s (+ s 1)) (loop)))))
-;; if-defined : where=#t
-;; id=s
-;; 0
-;; 1
-;; 2
-;; 3
+	
 
-;; (define-syntax if-defined
-;;   (lambda (stx)
-;;     (syntax-case stx ()
-;;       ((_ id iftrue iffalse)
-;;        (let ((where (defined-symbol? #'id))) ;;(quote id))))
-;; 	 (display "if-defined : where=") (display where) (newline)
-;; 	 (display "id=") (display #'id) (newline)
-;; 	 (if where #'iftrue #'iffalse))))))
+	
+	  
+
+
+
+
+;; Welcome to DrRacket, version 8.14 [cs].
+;; Language: racket, with debugging; memory limit: 8192 MB.
+;; > (require Scheme+/def)
+;; > (def (foo) (display "hello") (newline) (return) (display "world") (newline))
+;; > (foo)
+;; hello
+;; > (return)
+;; return: can only be used inside def
 
 
 ;; scheme@(guile-user)> (def (foo) (when #t (return "hello") "bye"))
@@ -129,207 +62,149 @@
 
 ;; (def x)
 
+;;(define return '()) ;; for debug of Typed Racket
 
 
-;; (def (foo n)
-;;      (cond ((= n 0) 'end0)
-;; 	   ((= n 7) (return 'end7))
-;; 	   (else (cons n (foo {n - 1})))))
+;;(def (foo) (return 1 2 3))
+
+;; (foo)
+;; 1
+;; 2
+;; 3
+
+;; list of the arguments from the formals of a procedure
+;; (formals->list (a b)) -> (cons a (cons b '()))
+;; (formals->list (a b . L)) -> (cons a (cons b L))
+;; (formals->list L) -> L
+(define-syntax formals->list
+
+  (syntax-rules ()
+
+    ((_ ()) '())
+    ((_ (a . rest)) (cons a (formals->list rest)))
+    ((_ r) r)))
 
 
-;; scheme@(guile-user)> (foo 5)
-;; (5 4 3 2 1 . end0)
-;; scheme@(guile-user)> (foo 10)
-;; (10 9 8 . end7)
+;; the symbol sym is written in the datum d (the body of a def) : the call/cc of return and return-rec are made only
+;; when they are used (a return produced by another macro of the body is not seen)
+(define (uses-symbol? sym d)
+    (cond ((eq? d sym) #t)
+	  ((pair? d) (or (uses-symbol? sym (car d))
+			 (uses-symbol? sym (cdr d))))
+	  ((vector? d) (uses-symbol? sym (vector->list d)))
+	  (else #f)))
 
-;; (def (bar n)
-;;      (cond ((= n 0) 'end0)
-;; 	   ((= n 7) (return-rec 'end7))
-;; 	   (else (cons n (bar {n - 1})))))
 
-;; scheme@(guile-user)> (bar 5)
-;; $4 = (5 4 3 2 1 . end0)
-;; scheme@(guile-user)> (bar 10)
-;; $5 = end7
 (define-syntax def
-  
+
   (lambda (stx)
     
       (syntax-case stx ()
 
 	;; multiple definitions without values assigned
 	;; (def (x y z))
-	((_ (var1 ...)) #`(begin (define var1 '()) ...))
-	
-	;;  (def (foo) (when #t (return "hello") "bye"))
-        ;; ((_ (<name> <arg> ...) <body> <body>* ...)
-        ;;  (let ((ret-id (datum->syntax stx 'return)))
-        ;;    #`(define (<name> <arg> ...)
-	;;        (call/cc (lambda (#,ret-id) <body> <body>* ...)))))
+	;; TODO: remove? redundant with (declare x y z)
+	((_ (var1 ...)) #'(begin (define var1 '()) ...))
 
-	
-	((_ (<name> <arg> ...) <body> <body>* ...)
-	 
-         (let ((ret-id (datum->syntax stx 'return))
-	       (ret-rec-id (datum->syntax stx 'return-rec)))
+	;; function definition without return nor return-rec in its body : a define , no call/cc (17 times faster for
+	;; a call , and the procedure can be inlined)
+	((_ (<name> . <formals>) <body> <body>* ...)
+	 (let ((body (syntax->datum #'(<body> <body>* ...))))
+	   (not (or (uses-symbol? 'return body)
+		    (uses-symbol? 'return-rec body))))
+	 #'(define (<name> . <formals>)
+	     <body> <body>* ...))
 
-	   #`(define (<name> <arg> ...)
+	;; with return but without return-rec : one call/cc by call , as lambda+
+	;; Kawa has no syntax parameters : return is the parameter of the continuation , named with the context of the body
+	;; (written by the user , not by a macro that would write the def form)
+	((_ (<name> . <formals>) <body> <body>* ...)
+	 (not (uses-symbol? 'return-rec (syntax->datum #'(<body> <body>* ...))))
+	 (with-syntax ((return-id (datum->syntax #'<body> 'return)))
+	   #'(define (<name> . <formals>)
+	       (call/cc
+		(lambda (return-id)
+		  <body> <body>* ...)))))
 
-	       (call/cc (lambda (#,ret-rec-id)
-			  
-			 (apply (rec <name> (lambda (<arg> ...)
-					      (call/cc (lambda (#,ret-id) <body> <body>* ...)))) (list <arg> ...)))))))
+	;; function definition, with fixed, variadic or only rest arguments , with return-rec in its body
+	;; (def (foo a b . L) (when #t (return (list a b L))))
+	;; (foo 1 2 3 4)
+	;; '(1 2 (3 4))
+	((_ (<name> . <formals>) <body> <body>* ...)
 
-	      
+	 ;; Kawa : return-rec and return are the parameters of the continuations , named with the context of the body
+	 (with-syntax ((return-id (datum->syntax #'<body> 'return))
+		       (return-rec-id (datum->syntax #'<body> 'return-rec)))
 
-	
+	   #'(define (<name> . <formals>)
+
+	       (call/cc
+
+		(lambda (return-rec-id) ; return-rec escapes from the first call
+
+		  (apply (letrec ((<name> (lambda <formals>
+
+					    (call/cc
+
+					     (lambda (return-id) ; return escapes from the current call
+					       <body> <body>* ...)))))
+			   <name>)
+
+			 (formals->list <formals>)))))))
+
+
 	;; single definition without a value assigned
 	;; (def x)
-	((_ var) #`(define var '()))
+	((_ var) #'(define var '()))
 
-	;; (def x 7)
-	((_ var expr) #`(define var expr))
+	;; (def s  3 ² + 2 * 3 * 5 + 5 ²)
+	;; 64
+	;; DEPRECATED (Scheme+ 18.0) : kept for the compatibility but no more documented nor improved , its infix parsing
+	;; is done at expansion time ($nfx$-rec) and knows only the procedures of Racket : use (def s {3 ² + 2 * 3 * 5 + 5 ²})
+	((_ var expr expr* ...) #'(define var ($nfx$-rec expr expr* ...)))
 
-	((_ err ...) #`(syntax-error "Bad def form"))
+	((_ . err) #'(error "Bad def form"))
 
 	)))
 
 
-;; TODO rewrite with syntax
-
-;; definition and assignment
-;; { x <+ 7 } is equivalent to : (<- x 7) or (define x 7)
-
-;; > {(a b c) <+ (values 7 8 9)}
-;; 7
-;; 8
-;; 9
-;; > (list a b c)
-;; '(7 8 9)
-
-;; > { y <+ z <+ 7 } 
-;; > z
-;; 7
-;; > y
-;; 7
-;; > { x <+ y <+ z <+ 7 } 
-;; > (list x y z)
-;; '(7 7 7)
-
-;; > {(x y z) <+ (u v w) <+ (a b c)  <+ (values 2 4 5)}
-;; 2
-;; 4
-;; 5
-;; > (list x y z u v w a b c)
-;; '(2 4 5 2 4 5 2 4 5)
-(define-syntax <+
-  (syntax-rules ()
-    
-    ((_ (var1 ...) expr) ;;(begin
-			   (define-values (var1 ...) expr));)
-			   ;;(values var1 ...)))
-    ;; (begin
-    ;;   (define var1 '())
-    ;;   ...
-    ;;   ;;(display "<+ multiple") (newline)
-    ;;   (set!-values (var1 ...) expr)))
-
-    ;; > {(x y z) <+ (u v w) <+ (a b c)  <+ (values 2 4 5)}
-    ;; 2
-    ;; 4
-    ;; 5
-    ;; > (list x y z u v w a b c)
-    ;; '(2 4 5 2 4 5 2 4 5)
-    ;; ((_ (var10 ...) (var11 ...) ... expr) (begin  ;; i do not do what the syntax says (assignation not in the good order) but it gives the same result 
-    ;; 					    (define-values (var10 ...) expr)
-    ;; 					    (define-values (var11 ...) (values var10 ...))
-    ;; 					    ...
-    ;; 					    (values var10 ...)))
 
 
-    ;; kawa limitation: the above give :  ... follows template with no suitably-nested pattern variable
-    ;; solution below but we repeat evaluation of expr
-     ((_ (var10 ...)  ... expr)   
-    					      (begin
-    						(define-values (var10 ...) expr)
-    						...))
-    					      ;;expr))
-	      
-    
-    ((_ var expr) ;;(begin
-		    (define var expr))
-		    ;;var))
-    
-     ;; > { y <+ z <+ 7 }
-     ;; 7
-     ;; > z
-     ;; 7
-     ;; > y
-     ;; 7
-     ;; > { x <+ y <+ z <+ 7 }
-     ;; 7
-     ;; > (list x y z)
-     ;; '(7 7 7)
-     ((_ var var1 ... expr) (begin ;; i do not do what the syntax says (assignation not in the good order) but it gives the same result 
-			      (define var expr)
-			      (define var1 var)
-			      ...))
-			      ;;var))
+;; (def t 3 * (+ 2 4) - 1)
+;; t
+;; 17
 
-     
-    
-     ))
-		 			
 
-(define-syntax ⥆
-  (syntax-rules ()
+;; (def z (3 + 1) * (2 * (+ 2 1) - (sin 0.3)) + ((* 2 5) - 5))
+;; z
+;; 27.817919173354642
 
-    ((_ var ...) (<+ var ...))))
+
+;; (def x 1 + 2 + 3)
+;; x
+;; 6
+
+
+;; (def k 10.0 - 3.0 - 4.0 + 1 - 5.0 * 2.0 ** 3.0 / 7.0 ** 3.0)
+;; k
+;; 3.883381924198251
+
+
+;; (def s 3 ² + 2 * 3 * 5 + 5 ²)
+;; s
+;; 64
 
 
 
 
-(define-syntax :+
-  (syntax-rules ()
-
-    ((_ var ...) (<+ var ...))))
 
 
 
-;; > {(values 2 4 5) +> (x y z) +> (u v w) +> (a b c)} 
-;; 2
-;; 4
-;; 5
-(define-syntax +>
-  (syntax-rules ()
-
-    ((_ exp var ...) (<+ var ... exp))))
-
-(define-syntax +:
-  (syntax-rules ()
-
-    ((_ exp var ...) (<+ var ... exp)))) 
-
-    
-   
-;; > {(values 2 4 5) ⥅ (x y z) ⥅ (u v w) ⥅ (a b c)} 
-;; 2
-;; 4
-;; 5
-;; > (list x y z u v w a b c)
-;; '(2 4 5 2 4 5 2 4 5)
-(define-syntax ⥅
-  (syntax-rules ()
-
-     ((_ expr ...) (+> expr ...))))
 
 
-;; (<+ (x y z) (u v w) (a b c)  (values 2 4 5))
 
 
-;; (<+ result (list x y z u v w a b c))
 
-;; (display result) (newline)
+ ; end module
 
-
-) ; end module
+) ; end library

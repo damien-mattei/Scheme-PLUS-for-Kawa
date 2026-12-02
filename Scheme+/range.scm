@@ -1,3 +1,7 @@
+;; Translated from Scheme+ for Guile (range.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (range.rkt) for Guile.
+
 ;; This file is part of Scheme+
 
 ;; Copyright 2024 Damien MATTEI
@@ -16,14 +20,26 @@
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
+;; this whole module is DEPRECATED for Racket as already exists 'range'  
 
-(define-library (Scheme+ range) ; R7RS
 
-  (import (kawa base)
-	  (Scheme+ for_next_step))
+(define-library (Scheme+ range)
 
-  (export in-range
-	  reversed)
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat)
+	(Scheme+ for-next-step))
+
+  (export
+	in-range
+	reversed)
+
+
+  
+  
+  
+
+  
 
 
 
@@ -35,12 +51,21 @@
 ;;(1 3)
 (define (in-range . arg-lst)
   (define n (length arg-lst))
-  (when (or (= n 0) (> n 3))
-	(error "in-range: bad number of arguments"))
+  
   (define start 0)
   (define stop 1)
   (define step 1)
   (define res '())
+
+  (define (arret step index stop)
+    (if (> step 0)
+	(< index stop)
+	(> index stop)))
+
+  (define i 0)
+
+  (when (or (= n 0) (> n 3))
+	(error "in-range: bad number of arguments"))
   
   (case n
     ((0) (error "in-range : too few arguments"))
@@ -53,12 +78,9 @@
 		      (error "in-range: step is equal to zero"))
 		(set! step (caddr arg-lst)))))
 
-  (define (arret step index stop)
-    (if (> step 0)
-	(< index stop)
-	(> index stop)))
-
-  (define i start)
+  
+  (set! i start)
+  
   ;;(for ((define i start) (arret step i stop) (set! i (+ step i)))
   (for ('() (arret step i stop) (set! i (+ step i)))
        (set! res (cons i res)))
@@ -81,6 +103,55 @@
 ;; (8 7 6 5 4 3 2)
 ;; #|kawa:8|# (reversed (in-range 8 1 -1))
 
-(define reversed reverse)
+(define-alias reversed reverse) ; Kawa : an alias (a variable is not initialized at compile time)
 
-) ; end module
+;; Kawa : the for-each-in of for-next-step makes a counting loop only for this in-range (checked at run time)
+(register-scheme+-in-range! in-range)
+
+
+
+
+
+
+
+
+
+ ; end module
+
+
+
+
+
+;; below is old version of reversed but probably buggy
+
+;; ;> (for ([x (in-range 0 3)]) (display x) (newline) )
+;; ;0
+;; ;1
+;; ;2
+;; ;> (for ([x (reversed (in-range 0 3))]) (display x) (newline) )
+;; ;2
+;; ;1
+;; ;0
+;; (define-syntax reversed ; same as Python : reversed(range(0,3))
+  
+;;   		(syntax-rules ()
+
+;;     			((_ (name end)) (begin
+;; 					  (unless (equal? (quote in-range) (quote name)) 
+;; 	       					(error "first argument is not in-range:" (quote name)))
+;; 					  ;;(in-range {end - 1} -1 -1)))
+;; 					  (in-range (- end 1) -1 -1)))
+
+;; 			((_ (name start end)) (begin
+;; 					  	(unless (equal? (quote in-range) (quote name)) 
+;; 	       						(error "first argument is not in-range:" (quote name)))
+;; 					  	;;(in-range {end - 1} {start - 1} -1)))))
+;; 						(in-range (- end 1) (- start 1) -1)))
+
+;; 			((_ (name start end step)) (begin
+;; 						     (unless (equal? (quote in-range) (quote name)) 
+;; 							     (error "first argument is not in-range:" (quote name)))
+;; 						     ;;(in-range {end - 1} {start - 1} (- step))))))
+;; 						     (in-range (+ (- end step) 1) (- start 1) (- step)))))) ;; ERROR
+
+) ; end library

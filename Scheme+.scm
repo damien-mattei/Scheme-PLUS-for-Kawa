@@ -1,16 +1,10 @@
-;; Scheme+.scm
+;; Translated from Scheme+ for Guile (Scheme+.scm) for Kawa.
 
-;; version 9.8
+;; Translated from Scheme+ for Racket (Scheme+.rkt) for Guile.
 
-;; author: Damien MATTEI
+;; This file is part of Scheme+
 
-;; location: France
-
-;; Kawa version
-
-;; Copyright 2021-2025 Damien MATTEI
-
-;; e-mail: damien.mattei@gmail.com
+;; Copyright 2023-2025 Damien MATTEI
 
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -25,139 +19,315 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-;; 2025 and after:
-;; for compiling Scheme+ in Java/Jakarta classes (not necessary if you load it in REPL) :
-;;
-;  export CLASSPATH=".:/home/mattei/Dropbox/git/Scheme-PLUS-for-Kawa:/home/mattei/Dropbox/git/Scheme-PLUS-for-Kawa/Scheme+"
-;  kawa -C Scheme+.scm
+;; version 20.6
 
-;; DEPRECATED
-;; Examples:
-;; for MacOS
-;; kawa -Dkawa.import.path=".:/Users/mattei/Scheme-PLUS-for-Kawa:"
+;; use: (use-modules (Scheme+))
 
-;; for Linux
-;; kawa -Dkawa.import.path=".:/home/mattei/Dropbox/git/Scheme-PLUS-for-Kawa:./kawa/module_directory"
-;; END DEPRECATED
+;; in case of rare bug (only when modifying the language itself, so not for user but developers of Scheme+) like 'undefined something'
+;; which is defined and provided remove all the 'compiled' directories from Scheme+ and restart Racket
+;; this is not a Scheme+ bug but a Racket bug !
 
 
-;; use :
-; export CLASSPATH=".:/home/mattei/Dropbox/git/Scheme-PLUS-for-Kawa:/home/mattei/Dropbox/git/Scheme-PLUS-for-Kawa/Scheme+"
-;;(import (Scheme+))
-;; or :
-;;(require Scheme+)
+(define-library (Scheme+)
 
+  (import
+	(except (kawa base) ! define do if substring)
+	(except (Scheme+ kawa-compat) rest)
+	(except (Scheme+ def) return return-rec)
+	(Scheme+ defvar)
+	(except (Scheme+ def+) return return-rec)
+	(Scheme+ def-nfx)
+	(Scheme+ declare)
+	(Scheme+ block)
+	(except (Scheme+ return) return return-rec)
+	(Scheme+ lambda-x)
+	(Scheme+ lambda+)
+	(Scheme+ defun)
+	(Scheme+ rec+)
+	(Scheme+ slice)
+	(Scheme+ bracket-apply)
+	(Scheme+ assignment)
+	(Scheme+ nfx)
+	(Scheme+ if-then-else)
+	(Scheme+ for-next-step)
+	(Scheme+ condx)
+	(Scheme+ while-do)
+	(Scheme+ repeat-until)
+	(Scheme+ not-equal)
+	(Scheme+ exponentiation)
+	(Scheme+ bitwise)
+	(Scheme+ modulo)
+	(Scheme+ multiply)
+	(Scheme+ little-greater-or-equal)
+	(Scheme+ conjunction)
+	(Scheme+ disjunction)
+	(Scheme+ square-and-cubic-root)
+	(Scheme+ int)
+	(Scheme+ overload)
+	(Scheme+ infix-with-precedence-to-prefix)
+	(Scheme+ operators-list)
+	(Scheme+ factorial)
+	(only (Scheme+ parser-declarations) declare-postfix-operator declare-prefix-operator)
+	(Scheme+ type)
+	(Scheme+ flonum-fixnum)
+	(rename (only (Scheme+ multiply) · ×) (· orig-·) (× orig-×))
+	(rename (only (Scheme+ exponentiation) **) (** orig-**))
+	(rename (only (Scheme+ not-equal) ≠ <>) (≠ orig-≠) (<> orig-<>))
+	(rename (only (kawa base) * - + / expt < > <= >= =) (* orig-*) (- orig--) (+ orig-+) (/ orig-/) (expt orig-expt) (< orig-<) (> orig->) (<= orig-<=) (>= orig->=) (= orig-=))
+	(only (Scheme+ range) in-range reversed)
+	(only (Scheme+ kawa-compat) rest))
 
-;;(module-name Scheme+)
-
-(define-library (Scheme+) ; R7RS
-
-  (import ;;(kawa base)
-   ;;(only (scheme base) (do do-scheme)) ; only imports and rename do in do-scheme
-   (rename (kawa base) (do do-scheme)
-	               (if if-scheme)) ; standard imports and rename do in do-scheme
-   (srfi 1) ; first ...
-   (srfi 69); hash table
-   
-   (Scheme+ array)
-   (Scheme+ for_next_step)
-   (Scheme+ overload)
-
-   (Scheme+ assignment)
-   (Scheme+ bitwise)
-   (Scheme+ block)
-   (Scheme+ bracket-apply)
-   (Scheme+ condx)
-   (Scheme+ declare)
-   (Scheme+ def)
-   (Scheme+ exponential)
-   (Scheme+ increment)
-   (Scheme+ modulo)
-   (Scheme+ nfx)
-   (Scheme+ not-equal)
-   (Scheme+ range)
-   (Scheme+ repeat-until)
-   (Scheme+ slice)
-   (Scheme+ while-do)
-   (Scheme+ if-then-else)) ; end import
-
- 
-
-
-(export def
+  (export
+	λ define-syntax-rule quote-syntax ; Kawa : Racket and Guile have them , Kawa not (given by kawa-compat)
+	def
+	def+
+	return
+	return-rec
+	define+
+	lambda-x
+	lambda+
+	defun
+	rec+
+	<+
+	+>
+	⥆
+	⥅
+	:+
+	|+:|
+	declare
+	$>
+	$+>
+	begin-def
+	:
+	$nfx$
 	bracket-apply
-	;;$bracket-apply$next
-	: ;; $  see slice.scm
+	$bracket-apply-vector$
+	$bracket-apply-string$
+	$bracket-apply-vector-natural$
+	$bracket-apply-vector-integer$
+	$bracket-apply-string-natural$
+	$bracket-apply-string-integer$
+	$bracket-apply-hash-table$
+	$bracket-apply-array$
+	$bracket-apply-overloaded$
+	<-
+	->
+	<-vector-vector*
+	<-string-string*
+	←
+	→
+	:=
+	|=:|
+	:=>
+	<v
+	v>
+	⇜
+	⇝
 	for
+	continue
+	break
 	for-basic
 	for-next
 	for-basic/break
 	for-basic/break-cont
 	for/break-cont
 	for-each-in
-	in-range
-	reversed
-	<- ← :=
-	-> →
-	<+ ⥆ :+
-	+> ⥅
-	declare
-	$>
-	$+>
-	begin-def
 	condx
-	<> ;; should not be compatible with 'cut' (srfi 26)
+	repeat
+	<>
 	≠
+	fx≠
+	fl≠
+	≤
+	≥
 	**
-	<v v>
-	⇜ ⇝
-	repeat while do
-	if
 	%
-	<< >>
-	& ∣
-	;^ ; bitwise xor
-	;~ ; bitwise negation
-	$nfx$ ;;!*prec
-	
-	$ovrld-ht$
-	
-	define-overload-procedure
+	<<
+	>>
+	&
+	∣
+	^
+	·
+	×
+	~
+	√
+	∛
+	&&
+	∣∣
+	int
+	!
 	overload-procedure
-	
-	define-overload-existing-procedure
-	overload-existing-procedure
-	
+	require-overload-procedure
 	define-overload-operator
 	overload-operator
-	
 	define-overload-existing-operator
+	define-overload-existing-operator-annot
+	require-overload-operator
+	overload-unary-operator
+	require-overload-unary-operator
+	define-overloaded-operator
 	overload-existing-operator
-	
-	define-overload-n-arity-operator
-	overload-n-arity-operator
-	
-	define-overload-existing-n-arity-operator
-	overload-existing-n-arity-operator
-
-	;;overload-function
-
-	;;$ovrld-square-brackets-lst$
-	
+	define-overload-n-ary-associative-operator
+	overload-n-ary-operator
+	define-overload-existing-n-ary-associative-operator
+	define-overload-existing-n-ary-associative-operator-annot
+	overload-existing-n-ary-operator
 	overload-square-brackets
-	;;find-getter-and-setter-for-overloaded-square-brackets
+	require-overload-square-brackets
 	find-getter-for-overloaded-square-brackets
 	find-setter-for-overloaded-square-brackets
+	!*prec-generic-infix-parser-runtime
+	infix-operators-lst-for-parser
+	declare-postfix-operator
+	declare-prefix-operator
+	type
+	orig-*
+	orig--
+	orig-·
+	orig-×
+	orig-/
+	orig-**
+	orig-expt
+	orig-+
+	orig-%
+	orig-<
+	orig->
+	orig-<=
+	orig->=
+	orig-=
+	orig-≠
+	orig-<>
+	flabs
+	flmin
+	flmax
+	flsin
+	flcos
+	fltan
+	flatan
+	flexp
+	flsqrt
+	fllog
+	flexpt
+	flfloor
+	flceiling
+	flround
+	fltruncate
+	fl+
+	fl-
+	fl*
+	fl/
+	fl<
+	fl>
+	fl<=
+	fl>=
+	fl=
+	fx+
+	fx-
+	fx*
+	fxquotient
+	fxmodulo
+	fxnot
+	fxremainder
+	fxabs
+	fxmin
+	fxmax
+	fx->fl
+	fx<
+	fx>
+	fx<=
+	fx>=
+	fx=
+	fl+/fx
+	fx/fl+
+	fl-/fx
+	fx/fl-
+	fl*/fx
+	fx/fl*
+	fl//fx
+	fx/fl/
+	flmin/fx
+	fx/flmin
+	fl</fx
+	fx/fl<
+	fl>/fx
+	fx/fl>
+	fl<=/fx
+	fx/fl<=
+	fl>=/fx
+	fx/fl>=
+	fl=/fx
+	fx/fl=
+	fl≠/fx
+	fx/fl≠
+	ANNOTATION-ON
+	ANNOTATION-OFF
+	:print-type
+	ℕ
+	ℤ
+	ℝ
+	ℚ
+	ℂ
+	ℝ⁺
+	ℤ*
+	ℕ*
+	
+	in-range
+	reversed
+	rest
+	define-overload-procedure
+	define-overload-existing-procedure
+	overload-existing-procedure
+	overload-function
+	define-overload-n-arity-operator
+	define-overload-existing-n-arity-operator
+	overload-n-arity-operator
+	overload-existing-n-arity-operator
+	when
+	unless
+	define
+	if
+	do
+	while) ; the do of Scheme+ (while-do) is exported
 
-	;;infix-operators-lst
-	;;set-infix-operators-lst!
-	;;replace-operator!
-	;;insert-operator!
-
-	) ; end export
+   ; the types nonzero-fixnum? and positive-fixnum? , reserved names
 
 
+  
 
-) ; end module
+   ; end import
 
 
+
+  ;; Guile : the version of Scheme+ (in Racket it is read in info.rkt)
+  (define-early-constant version "20.6")
+
+  (define-early-constant verbose #f) ; otherwise make garbage in curly-infix2prefix4racket
+  
+  (when verbose
+    (newline)
+    (display (string-append "Scheme+ v" version " by Damien Mattei.")) (newline)
+    (newline))
+
+
+  
+
+
+;; Guile : the names of the previous versions of Scheme+ for Guile , kept for the programs written for them
+
+(define-alias || ∣∣) ; the procedure or (∣∣ is U+2223 , | is reserved in Racket)
+
+
+;; when and unless with definitions allowed in the body : the ones of (Scheme+ racket-compat)
+
+
+
+ ; end library
+
+
+;; note: under Linux and on a PC (french) keyboard superscript characters
+;; can be generated with the keystroke sequence: ^ n where n is  a number or sign
+;; under MacOS the keystroke sequence is : Command Shift + n (you really need to type + key for superscript)
+
+;; Using the text editor vim, one can produce subscripted and superscripted numbers by using the digraphs control-k-ns for subscription and control-k-nS for superscription, where n is an Arabic numeral.
+
+) ; end library

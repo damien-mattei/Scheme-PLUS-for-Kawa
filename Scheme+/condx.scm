@@ -1,5 +1,9 @@
-;; condx: cond(itionals) with optional execution of statements before
-					;
+;; Translated from Scheme+ for Guile (condx.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (condx.rkt) for Guile.
+
+;; condx: cond(itionals) with optional eXecution of statements before
+					
 
 ; This file is part of Scheme+
 
@@ -19,14 +23,21 @@
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-(define-library (Scheme+ condx) ; R7RS
 
-  (import (kawa base))
+(define-library (Scheme+ condx)
 
-  (export condx)
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat))
 
+  (export
+	condx
+	condx-begin)
 
+  
 
+ 
+	  
 ; example:
 ;(define x 1)
 ;(condx ((= x 7) 'never)
@@ -67,7 +78,7 @@
 ;;         (let () e ...)
 ;;         (condx tail ...)))))
 
-;; warning this ones behaves differently (can not remember the problem)
+;; warning this ones can not use inner definitions
 (define-syntax condx-begin
   (syntax-rules (exec else)
     ((_) '()) ;; allow no else clause
@@ -121,4 +132,9 @@
 ;;         ((= x 7) (+ x y z))
 ;;         (else 'you_should_not_be_here))
 
-) ; end module
+
+
+
+ ; end library
+
+) ; end library

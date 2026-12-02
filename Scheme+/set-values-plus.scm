@@ -1,3 +1,5 @@
+;; Translated from Scheme+ for Guile (set-values-plus.scm) for Kawa.
+
 ;;; Copyright © 2022 Maxime Devos
 ;;;
 ;;; This library is free software: you can redistribute it and/or modify
@@ -17,13 +19,16 @@
 ;; modified by Damien Mattei
 
 
-(define-library (Scheme+ set-values-plus) ; R7RS
+(define-library (Scheme+ set-values-plus)
 
-  (import (kawa base))
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat))
 
-  (export set!-values-plus
-	  return-values
-	  create-return-values)
+  (export
+	set!-values-plus
+	return-values
+	create-return-values)
 
 
 ;; this version can set values for arrays,hash tables,etc
@@ -46,6 +51,7 @@
 ;; (define z)
 ;; (set!-values (x y z) (values 0 1 2))
 ;; (pk x y z)
+
 
 
 ;; > (return-values (values 1 2 3))
@@ -73,6 +79,4 @@
     (syntax-rules ()
       ((_ expr) (lambda () (return-values expr)))))
 
-
-) ; end module
-
+) ; end library

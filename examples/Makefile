@@ -1,85 +1,85 @@
-# example of Makefile for Scheme+ for Kawa
-# Makefile for back-propagation program
+# Makefile of the examples of Scheme+ for Kawa
 # author: Damien Mattei
 
-# tree structure directories:
-# .
-# Makefile
-# kawa/*+.scm source code
-# kawa/$MODULE_DIRECTORY/*+.scm modules
+# make : converts the Scheme+ files of this directory (*+.scm) in output_files_directory/ , then compiles them in
+#        classes_files_directory/ (the libraries (matrix+) and (matrix-by-vectors) , and the programs)
+# make retro , make retro-v3 , make sssdyna : runs a program (retro and retro-v3 : NOT and XOR about 3 min , SINE more
+#        than one hour , without the type annotation)
+# The back propagation in two versions : retro (v2 , translated from Scheme+ for Guile , library (matrix+) , a record)
+# and retro-v3 (translated from Scheme+ for Racket , library (matrix-by-vectors) , a class of Kawa , random with a seed)
+# The libraries of Scheme+ for Kawa must be compiled first (kawa -C) in the directory SCHEME_PLUS_FOR_KAWA :
+#   make SCHEME_PLUS_FOR_KAWA=/path/to/compiled/Scheme+
 
 SHELL := /bin/bash
 
 SCHEME=kawa
 
-# path to Scheme+ for kawa directory
+# the directory of Scheme+ for Kawa , with its libraries compiled
 SCHEME_PLUS_FOR_KAWA=..
 
-# Scheme+ for Kawa parser
+# the converter of Scheme+ for Kawa
 PARSER:=$(SCHEME_PLUS_FOR_KAWA)/curly-infix2prefix4kawa.scm
 
-PARSER_COMMAND=$(SCHEME) $(PARSER)
+# --kawa : the square brackets alone ([1 2 3]) have the meaning of Kawa in the whole file , else they are parentheses
+PARSER_OPTIONS=
 
-PARSER_OPTIONS=--srfi-105
-
-PARSER_OPTIONS_MAIN=--kawa $(PARSER_OPTIONS) # allow more compatibility with Kawa syntax (different from Scheme)
-
-# sub directory where parsed module files will be generated
+# sub directory where the converted files are written
 MODULE_DIRECTORY=output_files_directory
 
-# sub directory where Java/Jakarta classes files will be generated
+# sub directory where the Java classes are written
 CLASSES_DIRECTORY=classes_files_directory
 
-# find the system directory for Kawa modules
-#SITE_DIR=
+# the libraries of Scheme+ and the classes of this directory
+export CLASSPATH:=$(abspath $(SCHEME_PLUS_FOR_KAWA)):$(abspath $(CLASSES_DIRECTORY))
 
-# Scheme+ program to be parsed
-SOURCES=$(wildcard *+.rkt *+.scm)
+SOURCES=$(wildcard *+.scm)
 
-# Scheme programs to create by parsing the Scheme+ files
 OBJECT=$(addprefix $(MODULE_DIRECTORY)/,$(SOURCES))
 
+# the libraries first : the programs import them. The class of a library has the name of the library : (matrix+) in
+# matrix+.class , (matrix-by-vectors) in matrix-by-vectors.class
+LIBRARIES=$(CLASSES_DIRECTORY)/matrix+.class $(CLASSES_DIRECTORY)/matrix-by-vectors.class
 
-# Create OBJECT list with CLASSES_DIRECTORY prefix
-#OBJECTS = $(addprefix $(CLASSES_DIRECTORY)/, $(SOURCES:.scm=.class))
-# Results: CLASSES_DIRECTORY/file1.class CLASSES_DIRECTORY/file2.class CLASSES_DIRECTORY/file3.class
+CLASSES=$(LIBRARIES) \
+	$(CLASSES_DIRECTORY)/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.class \
+	$(CLASSES_DIRECTORY)/exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+.class \
+	$(CLASSES_DIRECTORY)/SssDyna+.class
 
-OBJECTS = $(CLASSES_DIRECTORY)/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.class
+all: $(OBJECT) $(CLASSES)
 
-# create directory, build objects
-# note: object modules have the basename of the source file with removing of the + character  and can be in different directories or in the same
-all: $(MODULE_DIRECTORY) $(OBJECT) $(OBJECTS) 
-
-
-# create the sub directory where some parsed module files will be
-$(MODULE_DIRECTORY) :
+$(MODULE_DIRECTORY) $(CLASSES_DIRECTORY):
 	mkdir $@
 
-# create the sub directory where some classes files will be
-$(CLASSES_DIRECTORY) :
-	mkdir $@
+# an empty file after an error would stop the next calls of make
+.DELETE_ON_ERROR:
 
+$(MODULE_DIRECTORY)/%+.scm: %+.scm | $(MODULE_DIRECTORY)
+	@echo CONVERTING $< :
+	$(SCHEME) $(PARSER) $(PARSER_OPTIONS) $< > $@
 
-# if an error occur and the file is empty it will stop further Makefile call so i remove it:
-
-#.DELETE_ON_ERROR:
-
-# create Scheme files (*+.scm) in MODULE_DIRECTORY by parsing Scheme+ files (*+.scm) in current directory
-$(MODULE_DIRECTORY)/%+.scm : %+.scm
-	@echo PARSING $< :
-	$(PARSER_COMMAND) $(PARSER_OPTIONS_MAIN) $< | tr -d '|' > $@
-
-
-$(CLASSES_DIRECTORY)/%+.class : $(MODULE_DIRECTORY)/%+.scm
+# a program is compiled with --main (it can be run by its class) , a library without
+$(CLASSES_DIRECTORY)/matrix+.class: $(MODULE_DIRECTORY)/matrix+.scm | $(CLASSES_DIRECTORY)
 	@echo COMPILING $< :
-	$(SCHEME) --main -d $(CLASSES_DIRECTORY) -C $<
+	cd $(MODULE_DIRECTORY) && $(SCHEME) -d ../$(CLASSES_DIRECTORY) -C matrix+.scm
 
+$(CLASSES_DIRECTORY)/matrix-by-vectors.class: $(MODULE_DIRECTORY)/matrix-by-vectors+.scm | $(CLASSES_DIRECTORY)
+	@echo COMPILING $< :
+	cd $(MODULE_DIRECTORY) && $(SCHEME) -d ../$(CLASSES_DIRECTORY) -C matrix-by-vectors+.scm
+
+$(CLASSES_DIRECTORY)/%+.class: $(MODULE_DIRECTORY)/%+.scm $(LIBRARIES) | $(CLASSES_DIRECTORY)
+	@echo COMPILING $< :
+	cd $(MODULE_DIRECTORY) && $(SCHEME) --main -d ../$(CLASSES_DIRECTORY) -C $*+.scm
+
+retro: all
+	$(SCHEME) exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+
+
+retro-v3: all
+	$(SCHEME) exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+
+
+sssdyna: all
+	$(SCHEME) SssDyna+
 
 clean:
-	rm -rf $(OBJECT)
-	rm -rf $(MODULE_DIRECTORY)
-	rm -rf $(CLASSES_DIRECTORY)
+	rm -rf $(MODULE_DIRECTORY) $(CLASSES_DIRECTORY)
 
-# install:
-# 	cp $(MODULES) $(SITE_DIR)
-
+.PHONY: all retro retro-v3 sssdyna clean

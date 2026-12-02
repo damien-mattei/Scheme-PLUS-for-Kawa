@@ -1,3 +1,7 @@
+;; Translated from Scheme+ for Guile (insert.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (insert.rkt) for Guile.
+
 ;; This file is part of Scheme+
 
 ;; Copyright 2021-2024 Damien MATTEI
@@ -17,26 +21,30 @@
 
 
 
+
 (define-library (Scheme+ insert)
 
-  (import (kawa base))
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat))
+
+  (export
+	insert
+	insert-set!
+	insert-tail
+	insert-tail-set!
+	append-tail-set!)
+
   
-  (export insert
-	  insert-set!
-	  insert-tail
-	  insert-tail-set!
-	  append-tail-set!)
+  
 
+  (define-alias insert cons)
 
-;; library procedures and macro
-(define insert cons)
-
-;; insert and set 
-(define-syntax insert-set!
-  (syntax-rules ()
-    ((_ expr var)
-     (set! var (insert expr var)))))
-
+  ;; insert and set it to the new result list
+  (define-syntax insert-set!
+    (syntax-rules ()
+      ((_ elem lst)
+       (set! lst (insert elem lst)))))
 
   ;; insert and set it to the new result list
   (define-syntax append-tail-set!
@@ -48,7 +56,22 @@
   (define (insert-tail lst elem)
     (append lst (list elem)))
 
+
+
+  
   ;; insert at the tail of a list and set it to the new result list
+  ;; (define L '())
+
+  ;; (insert-tail-set! L 'A)
+
+  ;; L
+  ;; '(A)
+
+  ;; (insert-tail-set! L 'B)
+
+  ;; L
+  ;; '(A B)
+
   (define-syntax insert-tail-set!
     (syntax-rules ()
       ((_ lst elem)
@@ -58,4 +81,7 @@
 
 
 
-) ;; end module declaration
+
+ ;; end module declaration
+
+) ; end library

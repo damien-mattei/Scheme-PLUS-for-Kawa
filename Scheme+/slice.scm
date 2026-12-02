@@ -1,3 +1,7 @@
+;; Translated from Scheme+ for Guile (slice.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (slice.rkt) for Guile.
+
 ;; This file is part of Scheme+
 
 ;; Copyright 2024 Damien MATTEI
@@ -16,17 +20,28 @@
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-
-;; (define $ '$)
-;; (define slice $) ;; / , '..)
+;; code from r6rs version
 
 
-(define-library (Scheme+ slice) ; R7RS
+(define-library (Scheme+ slice)
 
-  (import (kawa base))
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat))
 
-  (export :
-	  slice)
+  (export
+	:
+	slice)
 
-(define : ':)
-(define slice :)) ; end module
+  
+
+
+(define-early-constant : ':)
+(define-alias slice :)
+
+
+
+
+ ; end library
+
+) ; end library

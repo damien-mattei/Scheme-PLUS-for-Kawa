@@ -1,6 +1,6 @@
 ;; Sub Set Sum problem
 ;; Dynamic solution
-;; Kawa version
+;; Kawa compatible (translated from the version of Scheme+ for Guile)
 
 ;; Copyright 2021-2024 Damien MATTEI
 
@@ -20,19 +20,27 @@
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-;; kawa ../curly-infix2prefix4kawa.scm SssDyna+.scm | tr -d '|'  > SssDyna.scm
+;;  for curly infix notation  put in your .guile:
+;; (read-enable 'curly-infix)
 
-;;  kawa -Dkawa.import.path=".:/Users/mattei/Scheme-PLUS-for-Kawa:./kawa"
+;; (load "SssDyna+.scm")
 
+;; touch file.scm works if you change included files but not source file.scm
+
+;; ../curly-infix2prefix4guile.scm   SssDyna+.scm > SssDyna.scm
 
 ;; (load "SssDyna.scm")
 
 
+;; files below can be retrieved here: https://github.com/damien-mattei/library-FunctProg
 
-(require Scheme+)
 
-(require 'srfi-1)
-(include "../rest.scm")
+
+
+(import (only (srfi 1) first)) ;; for 'first' procedure
+
+(import (Scheme+))
+
 
 (define (one? n)
   (= n 1))
@@ -54,9 +62,7 @@
 ;;{t-init <- 21}
 
 {ls <- (length L-init)}
-{dyna <- (make-array (shape 0 {ls + 1}
-			    0 {t-init + 1})
-		     0)}
+{dyna <- (make-array (shape 0 {ls + 1} 0 {t-init + 1}) 0)} ; SRFI 25 (Guile : (make-array 0 {ls + 1} {t-init + 1}))
 
 (define (tf->12 b)
   (if b 1 2))
@@ -171,12 +177,12 @@
 			      ($> ;;(display "assignment") (newline)
 				{c <- (first L)}
 				{R <- (rest L)}
-				(cond ( {c = t} #t ) ;; c is the solution
-				      ( {c > t} (ssigma-dyna-define-anywhere R t) ) ;; c is to big to be a solution but can be an approximation
+				(cond [ {c = t} #t ] ;; c is the solution
+				      [ {c > t} (ssigma-dyna-define-anywhere R t) ] ;; c is to big to be a solution but can be an approximation
 				      ;; c < t at this point
 				      ;; c is part of the solution or his approximation
 				      ;; or c is not part of solution or his approximation
-				      ( else {(ssigma-dyna-define-anywhere R {t - c}) or (ssigma-dyna-define-anywhere R t)} ) )))) }
+				      [ else {(ssigma-dyna-define-anywhere R {t - c}) or (ssigma-dyna-define-anywhere R t)} ] )))) }
 	 { dyna[ls t] })
 	 )))
 
@@ -221,12 +227,12 @@
 			    ($> ;;(display "assignment") (newline)
 			     {c <- (first L)}
 			     {R <- (rest L)}
-			     (cond ( {c = t} #t ) ;; c is the solution
-				   ( {c > t} (ssigma-dyna-def R t) ) ;; c is to big to be a solution but can be an approximation
+			     (cond [ {c = t} #t ] ;; c is the solution
+				   [ {c > t} (ssigma-dyna-def R t) ] ;; c is to big to be a solution but can be an approximation
 				   ;; c < t at this point
 				   ;; c is part of the solution or his approximation
 				   ;; or c is not part of solution or his approximation
-				   ( else {(ssigma-dyna-def R {t - c}) or (ssigma-dyna-def R t)} ) )))) }
+				   [ else {(ssigma-dyna-def R {t - c}) or (ssigma-dyna-def R t)} ] )))) }
 	{ dyna[ls t] }))))
 
 
@@ -248,10 +254,10 @@
     
   ;; dyna[ls t] means 0: unknown solution, 1: solution found, 2: no solution
 
-  (cond ((not (zero? dyn)) (one? dyn))
-	((null? L) (array-set! dyna 2 ls t) #f) ;; return #f
+  (cond [(not (zero? dyn)) (one? dyn)]
+	[(null? L) (array-set! dyna 2 ls t) #f] ;; return #f
 	
-	(else (let ((c (first L)))
+	[else (let [(c (first L))]
 		
 		(if {c = t} ;; c is the solution
 		      
@@ -260,11 +266,11 @@
 		      #t)  ;; return #t
 
 		    ;; else
-		    (let ((R (rest L)))
+		    (let [(R (rest L))]
 		      
 		      (if {c > t}   ;; continue searching a solution in the rest
 			    
-			  (let ((s (ssigma-proto R t)))
+			  (let [(s (ssigma-proto R t))]
 			    (array-set! dyna
 					(tf->12 s)
 					ls t)
@@ -275,14 +281,12 @@
 			  ;; c < t at this point
 			  ;; c is part of the solution or his approximation
 			  ;; or c is not part of solution
-			  (let ((s {(ssigma-proto R {t - c}) or (ssigma-proto R t)}))
+			  (let [(s {(ssigma-proto R {t - c}) or (ssigma-proto R t)})]
 			    (array-set! dyna (tf->12 s)
 					ls t)
-			    s))))))))
+			    s)))))
+	      ] ))
 
-
-
-  
 ;; (ssigma-proto-condx  L-init t-init)
 ;; ... 
 ;;  = #t
@@ -300,31 +304,31 @@
     
   ;; dyna[ls t] means 0: unknown solution, 1: solution found, 2: no solution
   
-  (condx ((not (zero? dyn)) (one? dyn))
-	 ((null? L) (array-set! dyna 2 ls t) #f) ;; return #f
+  (condx [(not (zero? dyn)) (one? dyn)]
+	 [(null? L) (array-set! dyna 2 ls t) #f] ;; return #f
 	 
-	 (exec (define c (first L)))
+	 [exec (define c (first L))]
 	 
 	 ;; c is the solution
-	 ({c = t} (array-set! dyna 1 ls t) #t)  ;; return #t
+	 [{c = t} (array-set! dyna 1 ls t) #t]  ;; return #t
 	 
-	 (exec (define R (rest L)))
+	 [exec (define R (rest L))]
 	 
 	 ;; continue searching a solution in the rest
-	 ({c > t} (define s (ssigma-proto-condx R t))
+	 [{c > t} (define s (ssigma-proto-condx R t))
 	  (array-set! dyna
 		      (tf->12 s)
 		      ls t)
-	  s) ;; return s
+	  s] ;; return s
 			
 	 ;; else :
 	 ;; c < t at this point
 	 ;; c is part of the solution or his approximation
 	 ;; or c is not part of solution
-	 (else (define s {(ssigma-proto-condx R {t - c}) or (ssigma-proto-condx R t)})
+	 [else (define s {(ssigma-proto-condx R {t - c}) or (ssigma-proto-condx R t)})
 	       (array-set! dyna (tf->12 s)
 			   ls t)
-	       s)))
+	       s]))
 
 
 
@@ -403,8 +407,8 @@
   
 
 
-;;#|kawa:2|# (subset-sum-dynamic-new-syntax L-init t-init)
-;;#t
+;; scheme@(guile-user)> (subset-sum-dynamic-new-syntax L-init t-init)
+;; $1 = #t
 (def (subset-sum-dynamic-new-syntax L t)
 
   (declare ls dyn c R s) ;; declare multiple variables
@@ -437,7 +441,7 @@
 
   {dyna[ls t] <- (tf->12 s)}
   s) ;; return boolean value
-  
+
 
 ;;(subset-sum-condx L-init t-init)
 ;;$1 = #t
@@ -451,24 +455,24 @@
     
   ;; dyna[ls t] means 0: unknown solution, 1: solution found, 2: no solution
   
-  (condx ({dyn <> 0} (one? dyn))
-	 ((null? L) {dyna[ls t] <- 2}  #f) ;; return #f
+  (condx [{dyn <> 0} (one? dyn)]
+	 [(null? L) {dyna[ls t] <- 2}  #f] ;; return #f
 	 
-	 (exec {c <+ (first L)})	 
+	 [exec {c <+ (first L)}]	 
 	 ;; c is the solution
-	 ({c = t} {dyna[ls t] <- 1}  #t)  ;; return #t
+	 [{c = t} {dyna[ls t] <- 1}  #t]  ;; return #t
 	 
-	 (exec {R <+ (rest L)})	 
+	 [exec {R <+ (rest L)}]	 
 	 ;; continue searching a solution in the rest
-	 ({c > t} {s <+ (subset-sum-condx R t)}
+	 [{c > t} {s <+ (subset-sum-condx R t)}
 	          {dyna[ls t] <- (tf->12 s)}
-		  s) ;; return boolean value
+		  s] ;; return boolean value
 			
 	 ;; else : c < t at this point
 	 ;; c is part of a solution OR not part of a solution
-	 (else {s <+ (subset-sum-condx R {t - c}) or (subset-sum-condx R t)}
+	 [else {s <+ (subset-sum-condx R {t - c}) or (subset-sum-condx R t)}
 	       {dyna[ls t] <- (tf->12 s)}
-	       s))) ;; return boolean value
+	       s])) ;; return boolean value
 
 
 ;;  (subset-sum L-init t-init)
@@ -483,24 +487,24 @@
   
   ;; dyna[ls t] means 0: unknown solution, 1: solution found, 2: no solution
   
-  (condx ({dyn <> 0} (one? dyn))
-	 ((null? L) {dyna[ls t] <- 2}  #f) ;; return #f
+  (condx [{dyn <> 0} (one? dyn)]
+	 [(null? L) {dyna[ls t] <- 2}  #f] ;; return #f
 	 
-	 (exec {c <+ (first L)})	 
+	 [exec {c <+ (first L)}]	 
 	 ;; c is the solution
-	 ({c = t} {dyna[ls t] <- 1}  #t)  ;; return #t
+	 [{c = t} {dyna[ls t] <- 1}  #t]  ;; return #t
 	 
-	 (exec {R <+ (rest L)})	 
+	 [exec {R <+ (rest L)}]	 
 	 ;; continue searching a solution in the rest
-	 ({c > t} {s <+ (subset-sum R t)}
+	 [{c > t} {s <+ (subset-sum R t)}
 	          {dyna[ls t] <- (tf->12 s)}
-		  s) ;; return boolean value
+		  s] ;; return boolean value
 			
 	 ;; else : c < t at this point
 	 ;; c is part of a solution OR not part of a solution
-	 (else {s <+ (subset-sum R {t - c}) or (subset-sum R t)}
+	 [else {s <+ (subset-sum R {t - c}) or (subset-sum R t)}
 	       {dyna[ls t] <- (tf->12 s)}
-	       s))) ;; return boolean value
+	       s])) ;; return boolean value
 
 
 
@@ -517,37 +521,35 @@
   
   ;; dyna[ls t] means 0: unknown solution, 1: solution found, 2: no solution
   
-  (condx ({dyn <> 0} (one? dyn))
-	 ((null? L) {dyna[ls t] <- 2}  #f) ;; return #f
+  (condx [{dyn <> 0} (one? dyn)]
+	 [(null? L) {dyna[ls t] <- 2}  #f] ;; return #f
 	 
-	 (exec {c <- (first L)})	 
+	 [exec {c <- (first L)}]	 
 	 ;; c is the solution
-	 ({c = t} {dyna[ls t] <- 1}  #t)  ;; return #t
+	 [{c = t} {dyna[ls t] <- 1}  #t]  ;; return #t
 	 
-	 (exec {R <- (rest L)})	 
+	 [exec {R <- (rest L)}]	 
 	 ;; continue searching a solution in the rest
-	 ({c > t} {s <- (subset-sum-dec R t)}
+	 [{c > t} {s <- (subset-sum-dec R t)}
 	          {dyna[ls t] <- (tf->12 s)}
-		  s) ;; return boolean value
+		  s] ;; return boolean value
 			
 	 ;; else : c < t at this point
 	 ;; c is part of a solution OR not part of a solution
-	 (else {s <- (subset-sum-dec R {t - c}) or (subset-sum-dec R t)}
+	 [else {s <- (subset-sum-dec R {t - c}) or (subset-sum-dec R t)}
 	       {dyna[ls t] <- (tf->12 s)}
-	       s))) ;; return boolean value
+	       s])) ;; return boolean value
 
 
-
-
-;; #|kawa:2|# (subset-sum-value L-init t-init)
-;; (1 3 4 16 17 24 45 64 197 256 275 323 540 889 915 1040 1041 1093 1099 1111 1344
-;;  1520 2027 2500 2734 3267 3610 4285 5027)
-;; #|kawa:3|# (+ 1 3 4 16 17 24 45 64 197 256 275 323 540 889 915 1040 1041 1093 1099 1111 1344
-;; #|.....4|#  1520 2027 2500 2734 3267 3610 4285 5027)
+;; > (subset-sum-value L-init t-init)
+;; '(1 3 4 16 17 24 45 64 197 256 275 323 540 889 915 1040 1041 1093 1099 1111 1344 1520 2027 2500 2734 3267 3610 4285 5027)
+;; > t-init
 ;; 35267
-;; #|kawa:5|# t-init
+;; > (+ 1 3 4 16 17 24 45 64 197 256 275 323 540 889 915 1040 1041 1093 1099 1111 1344 1520 2027 2500 2734 3267 3610 4285 5027)
 ;; 35267
 
+;; > (subset-sum-value  '(17 24 45 64 197 256 323 540 723 889 915 1040 1041 1093 1111 1284 1344 1520 2027 2500 2734 3000 3267 4285 5027) t-init)
+;; #f
 (define (subset-sum-value L t)
 
   ;; declaration on top
@@ -560,24 +562,24 @@
   
   ;; dyna[ls t] means 0: unknown solution, true (example: list): solution found, false: #f: no solution
   
-  (condx ((not (equal? dyn 0)) dyn) ; the solution if found (already computed)
-	 ((null? L) {dyna[ls t] <- #f}  #f) ;; return #f
+  (condx [(not (equal? dyn 0)) dyn] ; the solution if found (already computed)
+	 [(null? L) {dyna[ls t] <- #f}  #f] ;; return #f
 	 
-	 (exec {c <- (first L)})	 
+	 [exec {c <- (first L)}]	 
 	 ;; c is the solution
-	 ({c = t} {s <- dyna[ls t] <- (list c)} s)  ;; return a true value ( the list containing the solution)
+	 [{c = t} {s <- dyna[ls t] <- (list c)} s]  ;; return a true value ( the list containing the solution)
 	 
-	 (exec {R <- (rest L)})	 
+	 [exec {R <- (rest L)}]	 
 	 ;; continue searching a solution in the rest
-	 ({c > t} {s <- (subset-sum-value R t)}
+	 [{c > t} {s <- (subset-sum-value R t)}
 	          {dyna[ls t] <- s}
-		  s) ;; return boolean value which is the solution when true/found.
+		  s] ;; return boolean value which is the solution when true/found.
 			
 	 ;; else : c < t at this point
 	 ;; c is part of a solution OR not part of a solution
 	 
-	 (exec {s <- (subset-sum-value R {t - c})})
-	 (s {s <- dyna[ls t] <- (cons c s)} s) ; case c is part of a solution
+	 [exec {s <- (subset-sum-value R {t - c})}]
+	 [s {s <- dyna[ls t] <- (cons c s)} s] ; case c is part of a solution
 	       
-	 (exec {s <- (subset-sum-value R t)}) ; at this point c is not part of a solution
-	 (else {dyna[ls t] <- s} s))) ;; return boolean value which is the solution when true/found.
+	 [exec {s <- (subset-sum-value R t)}] ; at this point c is not part of a solution
+	 [else {dyna[ls t] <- s} s])) ;; return boolean value which is the solution when true/found.

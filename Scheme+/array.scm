@@ -1,10 +1,16 @@
+;; Translated from Scheme+ for Guile (array.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (array.rkt) for Guile.
+
 ;; arrays
 
-;; kawa version
+
+;; racket version
+
 
 ;; This file is part of Scheme+
 
-;; Copyright 2021-2024 Damien MATTEI
+;; Copyright 2021-2023 Damien MATTEI
 
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -19,30 +25,25 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+;; could useful:
+
+;; for macro syntax : identifier-syntax: undefined; use: (require (for-syntax r6rs/private/base-for-syntax))
 
 
-(define-library (Scheme+ array) ; R7RS
+;; the value v should be put before in a let to avoid multiple evaluation after macro expand
 
-  (import (kawa base)
-	  (Scheme+ for_next_step)
-	  (Scheme+ increment))
+(define-library (Scheme+ array)
 
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat)
+	(Scheme+ for-next-step))
 
-;;(require for_next_step)
-
-
-(export make-array-2d
+  (export
+	make-array-2d
 	array-2d-ref
 	array-2d-set!
-	
-	f64array-2d-set!
-	f32array-2d-set!
-	
 	create-vector-2d
-	
-	create-f64vector-2d
-	create-f32vector-2d
-	
 	negative-vector-index
 	function-array-n-dim-ref
 	function-array-n-dim-set!
@@ -52,18 +53,28 @@
 	funct-array-2d-ref
 	array-ref-set!)
 
-;;(include "increment.scm")
 	
 
-;; the value v should be put before in a let to avoid multiple evaluation after macro expand
+
+
+	
+	 ;; with some scheme (guile) must be before use in array (see guile code for explaination)
+
+
+
+	
 (define-syntax make-array-2d
   (syntax-rules ()
     ((_ lin col) (let* ((array (make-vector lin)))
-		 (for-basic (i 0 (- lin 1))
+		 #;(for-basic (i 0 (- lin 1))
+		      (vector-set! array i (make-vector col)))
+		 (for ((define i 0) (< i lin) (set! i (+ i 1))) ;; the for of Scheme+
 		      (vector-set! array i (make-vector col)))
 		 array))
     ((_ lin col v) (let* ((array (make-vector lin)))
-		   (for-basic (i 0 (- lin 1))
+		   #;(for-basic (i 0 (- lin 1))
+			(vector-set! array i (make-vector col v)))
+		   (for ((define i 0) (< i lin) (set! i (+ i 1))) ;; the for of Scheme+
 			(vector-set! array i (make-vector col v)))
 		   array))
     ;; ((_ array sx sy) (begin
@@ -72,7 +83,9 @@
     ;; 			    (vector-set! (quote array) i (make-vector sx)))))
     ((_ array lin col v) (begin
 			 (set! (quote array) (make-vector lin))
-			 (for-basic (i 0 (- lin 1))
+			 #;(for-basic (i 0 (- lin 1))
+			      (vector-set! (quote array) i (make-vector col v)))
+			 (for ((define i 0) (< i lin) (set! i (+ i 1))) ;; the for of Scheme+
 			      (vector-set! (quote array) i (make-vector col v)))))))
 
 
@@ -84,20 +97,7 @@
 (define-syntax array-2d-set!
   (syntax-rules ()
     ((_ array lin col val)
-     (vector-set! (vector-ref array lin) col val))))
-
-
-(define-syntax f64array-2d-set!
-  (syntax-rules ()
-    ((_ array lin col val)
-     (f64vector-set! (vector-ref array lin) col val))))
-
-
-(define-syntax f32array-2d-set!
-  (syntax-rules ()
-    ((_ array lin col val)
-       (f32vector-set! (vector-ref array lin) col val))))
-
+       (vector-set! (vector-ref array lin) col val))))
 
 ;; Scheme+ version
 ;; create a vector of line and column with a function
@@ -111,30 +111,17 @@
 ;; create a vector (or array) of line and column with a function
 (define (create-vector-2d fct lin col)
   (define v (make-vector lin))
+  ;;;(for-racket ([l (in-range lin)])
   (for ((define l 0) (< l lin) (set! l (+ l 1)))
+       ;;(display "l=") (display l) (newline)
        (vector-set! v l (make-vector col))
+       ;;(for-racket ([c (in-range col)])
        (for ((define c 0) (< c col) (set! c (+ c 1)))
+	    ;;(display "c=") (display c) (newline)
 	    (array-2d-set! v l c (fct l c))))
+  ;;(display "create-vector-2d : v = ") (display v) (newline)
   v)
 
-
-;; create a vector (or array) of line and column with a function
-(define (create-f64vector-2d fct lin col)
-  (define v (make-vector lin))
-  (for ((define l 0) (< l lin) (set! l (+ l 1)))
-       (vector-set! v l (make-f64vector col))
-       (for ((define c 0) (< c col) (set! c (+ c 1)))
-	    (f64array-2d-set! v l c (fct l c))))
-  v)
-
-;; create a vector (or array) of line and column with a function
-(define (create-f32vector-2d fct lin col)
-  (define v (make-vector lin))
-  (for ((define l 0) (< l lin) (set! l (+ l 1)))
-       (vector-set! v l (make-f32vector col))
-       (for ((define c 0) (< c col) (set! c (+ c 1)))
-	    (f32array-2d-set! v l c (fct l c))))
-  v)
 
 
 ;; scheme@(guile-user)> (define arr (make-array-2d 10 7 0))
@@ -168,20 +155,34 @@
 
 
 (define (negative-vector-index index v)
+
+  ;; (display "array.rkt : negative-vector-index : index =") (display index) (newline)
+  ;; (display "array.rkt : negative-vector-index : v =") (display v) (newline)
      
   (if (< index 0)
       (+ (vector-length v) index)
       index))
 
+
+
 ;; this one is used by array.scm
 (define (function-array-n-dim-ref array L-reversed-indexes)
-  ;;(display L-reversed-indexes) (newline)
-  (if (= 1 (length L-reversed-indexes))
-      (vector-ref array (negative-vector-index (car L-reversed-indexes) ;; compatible with negative indexes
-					       array))
-      (vector-ref (function-array-n-dim-ref array (cdr L-reversed-indexes))
+  ;;(display "array.rkt : negative-vector-index : L-reversed-indexes =") (display L-reversed-indexes) (newline)
+  (if (= 1 (length L-reversed-indexes)) ; base case : array of dimension 1 : vector
+      ;; vector
+      (vector-ref array
+		  (negative-vector-index (car L-reversed-indexes) ;; compatible with negative indexes
+					 array))
+
+      ;; vector of vectors
+      ;; a negative index counts from the end of the sub-array where it applies , not of the whole array (wrong when
+      ;; the rows have not the length of the vector of rows , M = #(#(1 2 3) #(4 5 6)) : M[0 -1] gave 2)
+      #;(vector-ref (function-array-n-dim-ref array (cdr L-reversed-indexes)) ; the sub-array
 		  (negative-vector-index (car L-reversed-indexes)
-					 array))))
+					 array))
+      (let ((sub-array (function-array-n-dim-ref array (cdr L-reversed-indexes))))
+	(vector-ref sub-array
+		    (negative-vector-index (car L-reversed-indexes) sub-array)))))
 
   
 ;; (define-syntax array-n-dim-set!
@@ -203,17 +204,24 @@
 		   (negative-vector-index (car L-reversed-indexes)
 					  array)
 		   val)
-      (vector-set! (function-array-n-dim-ref array (cdr L-reversed-indexes))
+      ;; a negative index counts from the end of the sub-array where it applies (as in function-array-n-dim-ref)
+      #;(vector-set! (function-array-n-dim-ref array (cdr L-reversed-indexes))
 		   (negative-vector-index (car L-reversed-indexes)
 					  array)
-		   val)))
+		   val)
+      (let ((sub-array (function-array-n-dim-ref array (cdr L-reversed-indexes))))
+	(vector-set! sub-array
+		     (negative-vector-index (car L-reversed-indexes) sub-array)
+		     val))))
 
 
 (define-syntax display-array-2d
   (syntax-rules ()
     ((_ array)
-     (for-basic (y 0 (- (vector-length array) 1))
-	  (display-nl (vector-ref array y))))))
+     #;(for-basic (y 0 (- (vector-length array) 1))
+	  (display (vector-ref array y)) (newline))
+     (for ((define y 0) (< y (vector-length array)) (set! y (+ y 1))) ;; the for of Scheme+
+	  (display (vector-ref array y)) (newline)))))
 
 
 ;; > (define _quai 34)
@@ -224,7 +232,7 @@
     ((_ var) (begin
 	       ;;(display (symbol->string (quote var)))
 	       (display (quote var))
-	       (display-nl " = ")
+	       (display " = ") (newline)
 	       (display-array-2d var)
 	       (newline)))))
 
@@ -245,4 +253,9 @@
 			  v))))
 
 
-) ; end module
+
+
+
+ ;; end module
+
+) ; end library

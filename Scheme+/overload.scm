@@ -1,12 +1,14 @@
+;; Translated from Scheme+ for Guile (overload.scm) for Kawa.
 
-;; overload
+;; overload.scm
+
+;; Guile Scheme version
 
 ;; Damien Mattei
 
 ;; This file is part of Scheme+
 
-
-;; Copyright 2021-2024 Damien MATTEI
+;; Copyright 2021-2026 Damien MATTEI
 
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -22,755 +24,414 @@
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
+;; The overloading of operators and procedures , in Guile.
+;;
+;; The mechanism is the one of the previous versions of Scheme+ for Guile : the overloaded operator is a procedure
+;; (a closure) that keeps the original operator , the program redefines the operator with it :
+;;    (define + <the overloaded + , that falls back on the original +>)
+;; There is no table indexed by the names of the operators and no definition introduced by a macro at the top level
+;; (in Guile two expansions of a macro that introduce a top-level definition of the same name share one variable).
+;; The overloads of an operator are kept with its closure : each overloaded operator has its own state (a record
+;; found by the procedure itself , in a weak table).
+;;
+;; The interface is the one of Scheme+ for Racket (overload.rkt) :
+;;   (overload-operator + (vector?) vector-append (vector? vector?)) ; 2 predicates : binary overload
+;;   (overload-operator + string-append (string?))                   ; 1 predicate : n-ary overload
+;;   (overload-unary-operator - vector-negate (vector?))              ; unary overload
+;;   (overload-procedure length vector-length (vector?))             ; procedure : exact number of arguments
+;;   (overload-operator proc (module name) funct (pred ...))         ; the original operator is taken from a module
+;; The optional list of the return values ((vector?) above) is only read by the type annotation pass.
+;; The first overload of a name defines the overloaded operator (its original is the current binding of the name ,
+;; or the one of the given module) , the next ones add an overload.
+;; A call tries , in order : the arithmetic operators (+ - * / · ×) with numbers only go straight to the original
+;; operator ; the overloads with an exact number of arguments (binary , unary , procedures) , the most recent first ;
+;; the n-ary overloads (all the arguments satisfy the predicate) ; for more than 2 arguments and an operator with
+;; binary overloads , the left associativity : (op a b c) = (op (op a b) c) ; the original operator ; else an error.
+;; The predicates must accept any value and answer #t or #f , never raise an error.
+;;
+;; The two steps macros of the old versions (define-overload-operator , overload-existing-operator ...) are kept for
+;; compatibility.
 
-;; Kawa version
 
-;; use with Scheme+: (require overload)
+(define-library (Scheme+ overload)
 
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat)
+	(only (srfi 1) first second)
+	(only (srfi 1) any every)
+	(only (srfi 69) make-hash-table))
 
-
-(define-library (Scheme+ overload) ; R7RS
-
-  (import (kawa base)
-	  (srfi 1)
-	  (srfi 69) ; hash table
-	  (Scheme+ condx)) 
-
-
-;;(require infix-operators) ;  on s'en fout car on parse de la syntaxe
-
-(export define-overload-procedure
+  (export
+	overload-operator
+	overload-unary-operator
 	overload-procedure
-	
+	require-overload-operator
+	require-overload-unary-operator
+	require-overload-procedure
+	define-overload-operator
+	define-overloaded-operator
+	define-overload-existing-operator
+	define-overload-existing-operator-annot
+	overload-existing-operator
+	define-overload-n-ary-associative-operator
+	define-overload-existing-n-ary-associative-operator
+	define-overload-existing-n-ary-associative-operator-annot
+	overload-n-ary-operator
+	overload-existing-n-ary-operator
+	define-overload-procedure
 	define-overload-existing-procedure
 	overload-existing-procedure
-	
-	define-overload-operator
-	overload-operator
-	
-	define-overload-existing-operator
-	overload-existing-operator
-	
+	overload-function
 	define-overload-n-arity-operator
-	overload-n-arity-operator
-
 	define-overload-existing-n-arity-operator
+	overload-n-arity-operator
 	overload-existing-n-arity-operator
-	
-	;;overload-function ;; see how to do the same for operator, see the possible problem with infix precedence?
-
-	$ovrld-ht$
-
 	$ovrld-square-brackets-lst$
-	
 	overload-square-brackets
-	;;find-getter-and-setter-for-overloaded-square-brackets
+	require-overload-square-brackets
 	find-getter-for-overloaded-square-brackets
 	find-setter-for-overloaded-square-brackets
-	
-	)
+	overloaded?
+	check-arguments)
 
 
-;; Warning: overload is now a module to prevent infinite recursion in case someone overload a scheme procedure used in the implementation of any of the procedures provided by overload.scm (example: length !)
+;; ---------- the state of an overloaded operator or procedure
 
+(define-record-type <overloaded>
+  (make-overloaded name kind original exact n-ary)
+  overloaded-state?
+  (name overloaded-name) ; the symbol , for the messages
+  (kind overloaded-kind) ; operator or procedure
+  (original overloaded-original) ; the original procedure , or #f for a new one
+  (exact overloaded-exact set-overloaded-exact!) ; list of (funct . predicates) , exact number of arguments
+  (n-ary overloaded-n-ary set-overloaded-n-ary!)) ; list of (funct . predicate) , any number of arguments
 
+;; the overloaded procedure -> its state (Kawa : a table of kawa-compat , not a weak table of Guile)
+(define states (make-hash))
 
+(define (overloaded? p) (and (procedure? p) (hash-ref states p #f) #t))
 
+;; the arithmetic operators keep a fast path for numbers
+(define arithmetic-names '(+ - * / · ×))
 
-(define $ovrld-ht$ (make-hash-table)) ;; for procedure and operators
-
-(define $ovrld-square-brackets-lst$ '()) ;; for square brackets
-
-
-;; overload tests
-
-;; (display "before add-list-list") (newline)
-;; (define (add-list-list v1 v2) (map + v1 v2))
-;; (display "before define-overload") (newline)
-
-;; (define-overload-existing-n-arity-operator +)
-
-;; (define-overload-existing-operator *)
-
-;; (define-overload-existing-n-arity-operator -)
-
-;; (define (add-n-lists . vn-lst) (implementation-add-n-lists vn-lst))
-
-;; (define (sub-n-lists . vn-lst) (implementation-sub-n-lists vn-lst))
-
-;; (define-overload-existing-procedure length)
-;; (define-overload-procedure foobie)
-
-
-;; (define (implementation-add-n-lists vn-lst)
-;;   {map-args <+ (cons + vn-lst)}
-;;   (apply map map-args))
-
-
-;; (define (implementation-sub-n-lists vn-lst)
-;;   {map-args <+ (cons - vn-lst)}
-;;   (apply map map-args))
-
-
-
-;; (overload-existing-n-arity-operator + add-n-lists (list? list?))
-
-
-
-;; ;; > {'(1 2 3) - '(4 5 6) - '(7 8 9)}
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = ((1 2 3) (4 5 6) (7 8 9))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (1 4 7)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (2 5 8)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (3 6 9)
-;; ;; '(-10 -11 -12)
-;; ;; > (+ '(1 2 3) '(4 5 6))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = ((1 2 3) (4 5 6))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (1 4)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (2 5)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (3 6)
-;; ;; '(5 7 9)
-;; ;; > {'(1 2 3) - '(4 5 6)}
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = ((1 2 3) (4 5 6))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (1 4)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (2 5)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (3 6)
-;; ;; '(-3 -3 -3)
-;; ;; > (- '(1 2 3) '(4 5 6))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = ((1 2 3) (4 5 6))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (1 4)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (2 5)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (3 6)
-;; ;; '(-3 -3 -3)
-;; ;; > (- '(1 2 3))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = ((1 2 3))
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (1)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (2)
-;; ;; check-arguments-for-n-arity : type = #<procedure:list?>
-;; ;; check-arguments-for-n-arity : args = (3)
-;; ;; '(-1 -2 -3)
-;; (overload-existing-n-arity-operator - sub-n-lists (list? list?))
-
-;; (display "+ =") (display +) (newline)
-
-;; (+ '(1 2) '(3 4))
-
-;; (display "before mult-num-list") (newline)
-;; (define (mult-num-list k v) (map (lambda (x) (* k x)) v))
-
-;; (overload-existing-operator * mult-num-list (number? list?))
-
-
-
-;; {t <+ {3 * '(1 2 3) + '(4 5 6) + '(7 8 9)}}
-;; (display t) (newline)
-
-;; ;; ../../Scheme-PLUS-for-Racket/main/Scheme-PLUS-for-Racket/overload.scm:600:7: require: not at module level or top level in: (require (rename-in racket/base (* orig-proc)))
-;; ;; (define (foo) ;; ko
-;; ;;   ;;(declare x)
-;; ;;   (define x 23)
-;; ;;   (display "before define mult-num-list") (newline)
-;; ;;   (define (mult-num-list k v) (map (lambda (x) (* k x)) v))
-;; ;;   (display "before overload *") (newline)
-;; ;;   (define-overload-existing-operator *)
-;; ;;   (overload * mult-num-list (number? list?))
-;; ;;   {t <+ {3 * '(1 2 3) + '(4 5 6) + '(7 8 9)}}
-;; ;;   {x <- 1 + x + 4 * 5}
-;; ;;   t)
-
-
-
-;; (overload-existing-procedure length vector-length (vector?))
-;; (overload-existing-procedure length string-length (string?))
-
-;; (length #(1 2 3 4))
-;; (length '(1 2 3))
-;; (length "abcde")
-
-
-(define-syntax overload
-
-  (syntax-rules ()
-
-    ;; arguments are function to be overloaded, procedure that do the overloading, list of predicate to check the arguments
-
-    ((_ orig-funct funct (pred-arg1 ...))
-
-     (let* ((qorig-funct (quote orig-funct))
-	    (ovrld-lst (hash-table-ref $ovrld-ht$ qorig-funct)))
-       ;;(display qorig-funct) (newline)
-       (hash-table-set! $ovrld-ht$ qorig-funct
-			(cons (list (list pred-arg1 ...) ;; example: ((number? string?) (lambda (n s) (display n) (display s) (newline)))
-				    funct)
-			      ovrld-lst))))))
- 	 
-
-
-
-(define-syntax overload-procedure
-  
-  (syntax-rules ()
-
-    ((_ orig-funct funct (pred-arg1 ...))
-
-     (overload orig-funct funct (pred-arg1 ...)))))
-
-
-
-(define-syntax overload-existing-procedure
-  
-  (syntax-rules ()
-
-    ((_ orig-funct funct (pred-arg1 ...))
-
-     (overload orig-funct funct (pred-arg1 ...)))))
-
-
-(define-syntax overload-operator
-  
-  (syntax-rules ()
-
-    ((_ orig-funct funct (pred-arg1 ...))
-
-     (overload orig-funct funct (pred-arg1 ...)))))
-
-
-
-(define-syntax overload-existing-operator
-  
-  (syntax-rules ()
-
-    ((_ orig-funct funct (pred-arg1 ...))
-
-     (overload orig-funct funct (pred-arg1 ...)))))
-
-
-
-
-(define-syntax overload-n-arity-operator
-  
-  (syntax-rules ()
-
-    ((_ orig-funct funct (pred-arg1 ...))
-
-     (overload orig-funct funct (pred-arg1 ...)))))
-
-
-(define-syntax overload-existing-n-arity-operator
-  
-  (syntax-rules ()
-
-    ((_ orig-funct funct (pred-arg1 ...))
-
-     (overload orig-funct funct (pred-arg1 ...)))))
-
-
-
-
-
-;; args must be the same number as predicates and their types must match
-;;  (check-arguments '() '())
-;; #t
+;; (check-arguments (list number? string?) '(3 "a")) -> #t : as many arguments as predicates , each one satisfies its
+;; predicate
 (define (check-arguments pred-list args)
-  ;;(display "check-arguments : pred-list=") (display pred-list) (newline)
-  ;;(display "check-arguments : args=")(display args) (newline)
-  (if (= (length pred-list) (length args))
-      (let ((pred-arg-list (map cons pred-list args)))
-	(every (lambda (p) ((car p) (cdr p)))
-	;; replace every with every in Guile
-	;;(every (lambda (p) ((car p) (cdr p)))
-		pred-arg-list))
+  (and (= (length pred-list) (length args))
+       (every (lambda (pred arg) (pred arg)) pred-list args)))
+
+;; create the overloaded procedure of name (a symbol) , with original (a procedure or #f)
+(define (make-overloaded-procedure name kind original)
+  (define state (make-overloaded name kind original '() '()))
+  (define fast? (and original (eq? kind 'operator) (memq name arithmetic-names) #t))
+  (define (overloaded . args)
+    (cond
+     ((and fast? (every number? args)) (apply original args))
+     ((any (lambda (entry) (and (check-arguments (cdr entry) args) entry))
+	   (overloaded-exact state))
+      => (lambda (entry) (apply (car entry) args)))
+     ((and (pair? args)
+	   (any (lambda (entry) (and (every (cdr entry) args) entry))
+		(overloaded-n-ary state)))
+      => (lambda (entry) (apply (car entry) args)))
+     ((and (eq? kind 'operator)
+	   (> (length args) 2)
+	   (pair? (overloaded-exact state)))
+      ;; left associativity : (op a b c ...) = (op (op a b) c ...)
+      (apply overloaded (cons (overloaded (first args) (second args)) (cddr args))))
+     (original (apply original args))
+     (else (error 'overload
+		  (format #f "failed because procedure ~a can not be applied to arguments list ~a" name args)))))
+  (hash-set! states overloaded state)
+  overloaded)
+
+;; the overloaded procedure of name : current if it is already one , else a new one that falls back on current
+;; (a procedure , or #f when the name was not bound)
+(define (overloaded-procedure-of current name kind)
+  (if (overloaded? current)
+      current
+      (make-overloaded-procedure name kind current)))
+
+;; add an overload to the overloaded procedure of name , made from current if needed , and return it
+;; kind of overload : exact (binary , unary , procedure) or n-ary
+(define (overload-add! current name kind overload-kind funct preds)
+  (define p (overloaded-procedure-of current name kind))
+  (define state (hash-ref states p))
+  (case overload-kind
+    ((exact) (set-overloaded-exact! state (cons (cons funct preds) (overloaded-exact state))))
+    ((n-ary) (set-overloaded-n-ary! state (cons (cons funct (car preds)) (overloaded-n-ary state))))
+    (else (error 'overload "unknown kind of overload" overload-kind)))
+  p)
+
+
+;; ---------- expansion time : the original of the name
+;;
+;; Kawa can not tell which module gives a name (Guile : module-variable , module-uses , (@ module name)) , and refuses a
+;; second definition of a name in a module :
+;; - the original of a name is taken in the module given , or else in (kawa base) when Kawa has the name , with
+;;   (eval 'name (environment 'module)) , computed once when the definition is loaded ; else #f (a new name) ;
+;; - the names already overloaded are noted at expansion time by source file and name (Guile : by module) : the first
+;;   overload of a name in a file defines it , the next ones add to the overloaded procedure without defining it again.
+
+;; the names already overloaded , at expansion time : (file . name) -> #t ; a data read at expansion time : an early
+;; constant (Kawa)
+(define-early-constant overloaded-in-files (make-hash))
+
+;; the source file of a form (Kawa : a pair with a position) , or #f
+(define (source-file-of stx)
+  (if (gnu.lists.PairWithPosition? stx)
+      ((as gnu.lists.PairWithPosition stx):getFileName)
       #f))
 
+(define (note-overloaded! stx id)
+  (hash-set! overloaded-in-files (cons (source-file-of stx) (syntax->datum id)) #t))
 
-;; args can be not the same number as predicates and their types must match 
-(define (check-arguments-for-n-arity pred-list args)
-  (define type (car pred-list)) ;; i suppose all predicate are same
-  ;;(display "check-arguments-for-n-arity : type = ") (display type) (newline)
-  ;;(display "check-arguments-for-n-arity : args = ") (display args) (newline)
-  (define lbd-assign (lambda (arg) (cons type arg)))
-  (define pred-arg-list (map lbd-assign args))
-  (every (lambda (p) ((car p) (cdr p)))
-	  ;; replace every with every in Guile
-	  ;;(every (lambda (p) ((car p) (cdr p)))
-	  pred-arg-list))
-   
+(define (already-overloaded? stx id)
+  (hash-ref overloaded-in-files (cons (source-file-of stx) (syntax->datum id)) #f))
+
+;; in (overload-operator proc x funct (pred ...)) , is x a library name rather than the list of return values ?
+;; a library name is a list of symbols naming an existing library , as (kawa base) or (srfi 1)
+(define (module-name? stx)
+  (let ((d (syntax->datum stx)))
+    (and (pair? d)
+	 (list? d)
+	 (every symbol? d)
+	 (guard (e (#t #f)) (environment d) #t))))
+
+;; is sym a name of (kawa base) ?
+(define (kawa-base-name? sym)
+  (environment-bound? (environment '(kawa base)) sym))
+
+;; the expression of the original procedure of the name proc-stx , for its first overload in the file : the binding of
+;; the library given , or of (kawa base) when Kawa has the name ; #f for a new name
+(define (original-expression proc-stx module-stx)
+  (define sym (syntax->datum proc-stx))
+  (cond (module-stx (with-syntax ((proc proc-stx) (module module-stx))
+		      #'(eval 'proc (environment 'module))))
+	((kawa-base-name? sym) (with-syntax ((proc proc-stx))
+				 #'(eval 'proc (environment '(kawa base)))))
+	(else #'#f)))
+
+;; the first overload of proc in the file : (define proc (overload-add! <original> 'proc kind overload-kind funct (list pred ...))) ;
+;; the next ones : (overload-add! proc 'proc ...) , that adds to the overloaded procedure
+(define (overload-expansion stx proc-stx module-stx kind overload-kind funct-stx preds-stx)
+  (syntax-case preds-stx ()
+    ((pred ...) #t)
+    (_ (raise-syntax-error 'overload "expected a list of predicates" stx preds-stx)))
+  (with-syntax ((proc proc-stx) (kind (datum->syntax proc-stx kind))
+		(overload-kind (datum->syntax proc-stx overload-kind))
+		(funct funct-stx) ((pred ...) preds-stx))
+    (if (already-overloaded? stx proc-stx)
+	#'(overload-add! proc 'proc 'kind 'overload-kind funct (list pred ...))
+	(with-syntax ((original (original-expression proc-stx module-stx)))
+	  (note-overloaded! stx proc-stx)
+	  #'(define proc (overload-add! original 'proc 'kind 'overload-kind funct (list pred ...)))))))
+
+;; the kind of an overload of an operator from its predicates : 1 predicate n-ary , 2 predicates binary
+(define (operator-overload-kind stx preds-stx)
+  (syntax-case preds-stx ()
+    ((pred) 'n-ary)
+    ((pred1 pred2) 'exact)
+    (_ (raise-syntax-error 'overload-operator
+			   "expected 1 predicate (n-ary overload : all arguments of that type) or 2 predicates (binary overload)"
+			   stx preds-stx))))
+
+;; (define proc <the overloaded procedure , without overload yet>) : the first step of the old macros ; nothing when
+;; proc is already overloaded in the file
+(define (definition-expansion stx proc-stx module-stx kind)
+  (if (already-overloaded? stx proc-stx)
+      #'(if #f #f)
+      (with-syntax ((proc proc-stx) (original (original-expression proc-stx module-stx))
+		    (kind (datum->syntax proc-stx kind)))
+	(note-overloaded! stx proc-stx)
+	#'(define proc (overloaded-procedure-of original 'proc 'kind)))))
 
 
+;; ---------- the interface
+
+;; (overload-operator proc funct (pred ...))
+;; (overload-operator proc (ret-val ...) funct (pred ...))   ; list of the return values , for the annotation
+;; (overload-operator proc module-name funct (pred ...))     ; the original operator is taken from module-name
+;; (overload-operator proc module-name (ret-val ...) funct (pred ...))
+(define-syntax overload-operator
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc funct preds)
+       (overload-expansion stx #'proc #f 'operator (operator-overload-kind stx #'preds) #'funct #'preds))
+      ((_ proc x funct preds)
+       (overload-expansion stx #'proc (and (module-name? #'x) #'x) 'operator (operator-overload-kind stx #'preds)
+			   #'funct #'preds))
+      ((_ proc module-name (ret-val ...) funct preds)
+       (overload-expansion stx #'proc #'module-name 'operator (operator-overload-kind stx #'preds) #'funct #'preds)))))
+
+;; (overload-unary-operator - vector-negate (vector?)) : an overload of exactly one argument
+(define-syntax overload-unary-operator
+  (lambda (stx)
+    (define (check preds-stx)
+      (syntax-case preds-stx ()
+	((pred) #t)
+	(_ (raise-syntax-error 'overload-unary-operator "expected 1 predicate (the type of the single argument)"
+			     stx preds-stx))))
+    (syntax-case stx ()
+      ((_ proc funct preds)
+       (begin (check #'preds) (overload-expansion stx #'proc #f 'operator 'exact #'funct #'preds)))
+      ((_ proc x funct preds)
+       (begin (check #'preds)
+	      (overload-expansion stx #'proc (and (module-name? #'x) #'x) 'operator 'exact #'funct #'preds)))
+      ((_ proc module-name (ret-val ...) funct preds)
+       (begin (check #'preds) (overload-expansion stx #'proc #'module-name 'operator 'exact #'funct #'preds))))))
+
+;; (overload-procedure area area-square (number?)) : any number of predicates , exact match
+(define-syntax overload-procedure
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc funct preds)
+       (overload-expansion stx #'proc #f 'procedure 'exact #'funct #'preds))
+      ((_ proc x funct preds)
+       (overload-expansion stx #'proc (and (module-name? #'x) #'x) 'procedure 'exact #'funct #'preds))
+      ((_ proc module-name (ret-val ...) funct preds)
+       (overload-expansion stx #'proc #'module-name 'procedure 'exact #'funct #'preds)))))
+
+;; the overloads made in an imported module , restated for the type annotation pass : nothing at run time
+(define-syntax require-overload-operator
+  (syntax-rules () ((_ . args) (if #f #f))))
+(define-syntax require-overload-unary-operator
+  (syntax-rules () ((_ . args) (if #f #f))))
+(define-syntax require-overload-procedure
+  (syntax-rules () ((_ . args) (if #f #f))))
 
 
+;; ---------- the two steps macros of the old versions
 
-;; (define-overload-existing-procedure length orig-length)
-;; > (overload length vector-length (vector?))
-;; > (length #(1 2 3 4))
-;; 4
-;; > (length '(1 2 3))
-;; 3
-;; > (overload length string-length (string?))
-;; length
-;; > (length "abcde")
-;; 5
-(define-syntax define-overload-existing-procedure
+(define-syntax define-overload-operator ; a new binary operator
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc) (definition-expansion stx #'proc #f 'operator)))))
 
+(define-syntax define-overload-n-ary-associative-operator ; a new n-ary operator
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc) (definition-expansion stx #'proc #f 'operator)))))
+
+(define-syntax define-overloaded-operator ; an operator , existing or not
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc) (definition-expansion stx #'proc #f 'operator))
+      ((_ proc module-name) (definition-expansion stx #'proc #'module-name 'operator)))))
+
+(define-syntax define-overload-existing-operator
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc) (definition-expansion stx #'proc #'(kawa base) 'operator))
+      ((_ proc module-name) (definition-expansion stx #'proc #'module-name 'operator)))))
+
+(define-syntax define-overload-existing-n-ary-associative-operator
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc) (definition-expansion stx #'proc #'(kawa base) 'operator))
+      ((_ proc module-name) (definition-expansion stx #'proc #'module-name 'operator)))))
+
+;; the *-annot macros also define orig-proc , the original operator , under the name given
+(define-syntax define-overload-existing-operator-annot
   (syntax-rules ()
-
-    ((_ proc orig-proc)
-
+    ((_ proc orig-proc) (define-overload-existing-operator-annot proc orig-proc (kawa base)))
+    ((_ proc orig-proc module-name)
      (begin
-       ;;(import (rename (overload) (proc orig-proc)))
-       ;;(import (rename (gnu kawa) (proc orig-proc)))
-       ;; (require (rename-in racket/base (proc
-       ;; 				        orig-proc)))
+       (define orig-proc (eval 'proc (environment 'module-name))) ; Kawa : no (@ module name)
+       (define-overload-existing-operator proc module-name)))))
 
-       (define qproc (quote proc)) 
-       
-       (define (proc . args-lst)
-
-	 ;;(display proc) (newline)
-	 ;;(define ht (hash-table->alist $ovrld-ht$))
-	 ;;(display ht) (newline)
-	 (define proc-lst (hash-table-ref $ovrld-ht$ qproc)) ;;  example: ((number? string?) (lambda (n s) (display n) (display s) (newline)))
-	 ;;(display proc-lst)
-	 ;;(newline)
-	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   (check-arguments pred-list args-lst))
-	 
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   (if (check-args-lst (car pred-proc-list))
-	       (car (cdr  pred-proc-list))
-	       #f))
-	 
-	 (define proc-search-result (any test-proc  proc-lst)) ; search for a procedure matching arguments
-	 
-	 (if proc-search-result
-	     (apply proc-search-result args-lst)
-	     (apply orig-proc args-lst)))
-       
-       (hash-table-set! $ovrld-ht$ qproc '())))))
-
-      
-
-
-
-
-
-;; > (define-overload-procedure area)
-;; > (define (area-square x) (* x x))
-;; > (area-square 4)
-;; 16
-;; > (hash-table->alist $ovrld-ht$)
-;; '((#<procedure:area>))
-;; > (overload area area-square (number?))
-;; > (hash-table->alist $ovrld-ht$)
-;; '((#<procedure:area> ((#<procedure:number?>) #<procedure:area-square>)))
-;; > (area 2)
-;; 4
-;; > (define (area-rectangle x y) (* x y))
-;; > (overload area area-rectangle (number? number?))
-;; > (area 2 5)
-;; 10
-
-(define-syntax define-overload-procedure
-
+(define-syntax define-overload-existing-n-ary-associative-operator-annot
   (syntax-rules ()
-
-    ((_ proc)
-
+    ((_ proc orig-proc) (define-overload-existing-n-ary-associative-operator-annot proc orig-proc (kawa base)))
+    ((_ proc orig-proc module-name)
      (begin
+       (define orig-proc (eval 'proc (environment 'module-name))) ; Kawa : no (@ module name)
+       (define-overload-existing-n-ary-associative-operator proc module-name)))))
 
-       (define qproc (quote proc)) 
-       
-       (define (proc . args-lst)
-	 
-	 (define proc-lst (hash-table-ref $ovrld-ht$ qproc)) ;;  return example: ((number? string?) (lambda (n s) (display n) (display s) (newline)))
-	 ;;(display proc-lst)
-	 ;;(newline)
-	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   (check-arguments pred-list args-lst))
-	 
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   (if (check-args-lst (car pred-proc-list))
-	       (car (cdr  pred-proc-list))
-	       #f))
-	 
-	 (define proc-search-result (any test-proc  proc-lst)) ; search for a procedure matching arguments
-	 
-	 (if proc-search-result
-	     (apply proc-search-result args-lst)
-	     (error 'overload "failed because procedure ~a can not be applied to arguments list ~a" qproc args-lst)))
-       
-       (hash-table-set! $ovrld-ht$ qproc '()))))) 
-
-
-
-
-(define-syntax define-overload-operator
-
+;; the second step : add an overload to an operator defined by the first step
+(define-syntax overload-existing-operator ; binary : exact number of arguments
   (syntax-rules ()
+    ((_ proc funct (pred ...)) (overload-add! proc 'proc 'operator 'exact funct (list pred ...)))
+    ((_ proc (ret-val ...) funct (pred ...)) (overload-existing-operator proc funct (pred ...)))))
 
-    ((_ proc)
+(define-syntax overload-n-ary-operator ; n-ary : all the arguments satisfy the predicate
+  (syntax-rules ()
+    ((_ proc funct (pred ...)) (overload-add! proc 'proc 'operator 'n-ary funct (list pred ...)))
+    ((_ proc (ret-val ...) funct (pred ...)) (overload-n-ary-operator proc funct (pred ...)))))
 
-     (begin
-
-       (define qproc (quote proc)) 
-       
-       (define (proc . args-lst)
-	 
-	 (define proc-lst (hash-table-ref $ovrld-ht$ qproc)) ;;  example: ((number? string?) (lambda (n s) (display n) (display s) (newline)))
-	 ;;(display proc-lst)
-	 ;;(newline)
-	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   (check-arguments pred-list args-lst))
-	 
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   (if (check-args-lst (car pred-proc-list))
-	       (car (cdr  pred-proc-list))
-	       #f))
-	 
-	 (define proc-search-result (any test-proc proc-lst)) ; search for a procedure matching arguments
-	 
-	 (condx  (proc-search-result (apply proc-search-result args-lst))
-		 (exec
-		  (define nb-args (length args-lst)))
-		 ((> nb-args 2) (proc (car args-lst) (apply proc (cdr args-lst))))
-		 (else (error 'overload "failed because procedure ~a can not be applied to arguments list ~a" qproc args-lst))))
-       
-       (hash-table-set! $ovrld-ht$ qproc '())
-
-       )))) 
+(define-syntax overload-existing-n-ary-operator
+  (syntax-rules ()
+    ((_ proc funct (pred ...)) (overload-add! proc 'proc 'operator 'n-ary funct (list pred ...)))
+    ((_ proc (ret-val ...) funct (pred ...)) (overload-existing-n-ary-operator proc funct (pred ...)))))
 
 
+;; ---------- the names of the previous versions of Scheme+ for Guile
 
+(define-syntax define-overload-procedure ; a new procedure
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc) (definition-expansion stx #'proc #f 'procedure)))))
 
+(define-syntax define-overload-existing-procedure ; an existing procedure (of (guile) by default)
+  (lambda (stx)
+    (syntax-case stx ()
+      ((_ proc) (definition-expansion stx #'proc #'(kawa base) 'procedure))
+      ((_ proc module-name) (definition-expansion stx #'proc #'module-name 'procedure)))))
+
+(define-syntax overload-existing-procedure
+  (syntax-rules ()
+    ((_ proc funct (pred ...)) (overload-add! proc 'proc 'procedure 'exact funct (list pred ...)))))
+
+;; (overload-function (proc (arg pred) ...) body ...) : an overload written as a lambda
+(define-syntax overload-function
+  (syntax-rules ()
+    ((_ (proc (arg pred) ...) body ...)
+     (overload-add! proc 'proc 'procedure 'exact (lambda (arg ...) body ...) (list pred ...)))))
 
 (define-syntax define-overload-n-arity-operator
-
-  (syntax-rules ()
-
-    ((_ proc)
-
-     (begin
-
-       (define qproc (quote proc)) 
-       
-       (define (proc . args-lst)
-	 
-	 (define proc-lst (hash-table-ref $ovrld-ht$ qproc)) ;;  example: ((number? string?) (lambda (n s) (display n) (display s) (newline)))
-	 ;;(display proc-lst)
-	 ;;(newline)
-	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   ;;(or (check-arguments pred-list args-lst)  (check-arguments-for-n-arity  pred-list args-lst)))
-	   (check-arguments-for-n-arity  pred-list args-lst)) ;;  this condition is more permissive than the above one
-	 
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   (if (check-args-lst (car pred-proc-list))
-	       (car (cdr  pred-proc-list))
-	       #f))
-	 
-	 (define proc-search-result (any test-proc  proc-lst)) ; search for a procedure matching arguments
-	 
-	 ;; (condx  (proc-search-result (apply proc-search-result args-lst))
-	 ;; 	 (exec
-	 ;; 	  (define nb-args (length args-lst)))
-	 ;; 	 ((> nb-args 2) (proc (car args-lst) (apply proc (cdr args-lst))))
-	 ;; 	 (else (error 'overload "failed because procedure ~a can not be applied to arguments list ~a" qproc args-lst))))
-
-	 (if proc-search-result
-	     (apply proc-search-result args-lst)
-	     (error 'overload "failed because procedure ~a can not be applied to arguments list ~a" qproc args-lst)))
-       
-       (hash-table-set! $ovrld-ht$ qproc '()))))) 
-
-
-;; overload tests
-
-;; (display "before add-list-list") (newline)
-;; (define (add-list-list v1 v2) (map + v1 v2))
-;; (display "before overload") (newline)
-
-;; (define-overload-existing-operator +)
-;; (define-overload-existing-operator *)
-
-;; (include "../Scheme-PLUS-for-Racket/main/Scheme-PLUS-for-Racket/required-files/scheme-infix.rkt")
-
-;; (display infix-operators-lst) (newline)
-
-
-;; overload tests
-
-
-
-;; {ztest <+ 1}
-;; (display "before test infix") (newline)
-;; {3 * 5 + ztest}
-;; {ztest <- 3 * 5 + ztest}
-
-;;{t <+ {3 * '(1 2 3) + '(4 5 6) + '(7 8 9)}}
-;;(display t) (newline)
-(define-syntax define-overload-existing-operator
-
-  (syntax-rules ()
-
-    ((_ proc orig-proc)
-
-     (begin
-
-       ;;(require (rename-in racket/base (proc orig-proc)))
-
-       (display "define-overload-existing-operator : proc =") (display proc) (newline)
-       (display "define-overload-existing-operator : orig-proc =") (display orig-proc) (newline)
-       
-       (define qproc (quote proc))  ; quoted operator
-       
-       (define (proc . args-lst) ; define operator
-
-	 ;; (display "overload.scm : proc : $ovrld-ht$=")
-	 ;; (display $ovrld-ht$)
-	 ;; (newline)
-
-	 ;; (display "overload.scm : proc : args-lst=")
-	 ;; (display args-lst)
-	 ;; (newline)
-
-
-	 ;; get the list of procedure in the hash table for a given operator
-	 (define proc-lst (hash-table-ref $ovrld-ht$ qproc)) ;;  example: ((number? string?) (lambda (n s) (display n) (display s) (newline)))
-	 ;; (display "overload.scm : proc : proc-lst=") (display proc-lst)
-	 ;; (newline)
-	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   ;;(display "pred-list=") (display pred-list) (newline)
-	   ;;(display "args-lst=") (display args-lst) (newline)
-	   (check-arguments pred-list args-lst))
-
-
-
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   ;;(display "pred-proc-list=") (display pred-proc-list) (newline)
-	   (if (check-args-lst (car pred-proc-list)) ;; check args
-	       (car (cdr  pred-proc-list)) ;; return procedure
-	       #f))
-
-	 
-	 (define proc-search-result (any test-proc proc-lst)) ; search for a procedure matching arguments
-
-	 
-	 ;;(display "proc-search-result=") (display proc-search-result) (newline)
-	 
-	 (condx (proc-search-result (apply proc-search-result args-lst))
-		(exec
-		 (define nb-args (length args-lst)))
-		((> nb-args 2)   ;;(display ">2 args") (newline)
-		 (proc (car args-lst) (apply proc (cdr args-lst))))
-		(else
-		 ;;(display "else") (newline)
-		 (apply orig-proc args-lst)))) ;; end proc
-       
-       ;;(hash-table-set! $ovrld-ht$ qproc (list (list (list number? number?) orig-proc)))
-       (hash-table-set! $ovrld-ht$ qproc '())
-
-       ;; (let ((tst-member (memq orig-proc (caddr infix-operators-lst))))
-       ;; 	 (display "define-overload-existing-operator : tst-member orig-proc = ") (display tst-member) (newline))
-       
-       ;; (let ((tst-member (memq proc (caddr infix-operators-lst))))
-       ;; 	 (display "define-overload-existing-operator : tst-member proc avant = ") (display tst-member) (newline))
-       ;;(replace-operator! orig-proc proc)
-       ;;(insert-operator! orig-proc proc)
-       
-       ;; (let ((tst-member (memq proc (caddr infix-operators-lst))))
-       ;; 	 (display "define-overload-existing-operator : tst-member proc apres = ") (display tst-member) (newline))
-       
-       ))))
-
-
-
-;; warning : all operators must be n-arity ,example: + for numbers is ,so if you wrote a + for lists ,you must provide it n-arity too, otherwise use overload for binary operators or another symbol than +,example +b for binary operators
-
+  (syntax-rules () ((_ . args) (define-overload-n-ary-associative-operator . args))))
 (define-syntax define-overload-existing-n-arity-operator
-
-  (syntax-rules ()
-
-    ((_ proc  orig-proc)
-
-     (begin
-
-       ;;(require (rename-in racket/base (proc
-       ;;				        orig-proc)))
+  (syntax-rules () ((_ . args) (define-overload-existing-n-ary-associative-operator . args))))
+(define-syntax overload-n-arity-operator
+  (syntax-rules () ((_ . args) (overload-n-ary-operator . args))))
+(define-syntax overload-existing-n-arity-operator
+  (syntax-rules () ((_ . args) (overload-existing-n-ary-operator . args))))
 
 
-       (define qproc (quote proc)) 
-       
-       (define (proc . args-lst)
-	 
-	 (define proc-lst (hash-table-ref $ovrld-ht$ qproc)) ;;  example: ((number? string?) (lambda (n s) (display n) (display s) (newline)))
-	 ;;(display proc-lst)
-	 ;;(newline)
-	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   ;;(or (check-arguments pred-list args-lst)  (check-arguments-for-n-arity  pred-list args-lst)))
-	   (check-arguments-for-n-arity  pred-list args-lst)) ;;  this condition is more permissive than the above one
-	 
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   (if (check-args-lst (car pred-proc-list))
-	       (car (cdr  pred-proc-list))
-	       #f))
-	 
-	 (define proc-search-result (any test-proc  proc-lst)) ; search for a procedure matching arguments
-	 
-	 ;; (condx  (proc-search-result (apply proc-search-result args-lst))
-	 ;; 	 (exec
-	 ;; 	  (define nb-args (length args-lst)))
-	 ;; 	 ((> nb-args 2) (proc (car args-lst) (apply proc (cdr args-lst))))
-	 ;; 	 (else
-	 ;; 	  (apply orig-proc args-lst))))
+;; ---------- the square brackets : T[i ...] for a type of the program (as in Scheme+ for Racket)
 
-	 (if proc-search-result
-	     (apply proc-search-result args-lst)
-	     (apply orig-proc args-lst)))
-       
-       (hash-table-set! $ovrld-ht$ qproc '())
-       ;;(replace-operator! orig-proc proc)
-       ;;(insert-operator! orig-proc proc)
-       ))))
-
-
-
-
-
-;; (overload-square-brackets vector-ref vector-set! (vector? number?))
-;; > $ovrld-square-brackets-lst$
-;; '(((vector? number?) (#<procedure:vector-ref> . #<procedure:vector-set!>)))
-
-;; > matrix-vect?
-;; #<procedure:matrix-vect?>
-;; >  (overload-square-brackets matrix-vect-ref
-;; 	 matrix-vect-set!  (matrix-vect? number? number?))
-;; > $ovrld-square-brackets-lst$
-;; '(((#<procedure:matrix-vect?> #<procedure:number?> #<procedure:number?>) (#<procedure:matrix-vect-ref> . #<procedure:matrix-vect-set!>)))
-;; > (define Mv (matrix-vect #(#(1 2 3) #(4 5 6))))
-;; > Mv
-;; #<matrix-vect>
-;; > (matrix-vect? Mv)
-;; #t
-;; > (find-getter-for-overloaded-square-brackets (list Mv 1 0))
-;; #<procedure:matrix-vect-ref>
-;; > {Mv[1 0]}
-;; 4
-
-;; >  (overload-square-brackets matrix-vect-ref matrix-vect-set!  (matrix-vect? number? number?))
-;; > (define Mv (matrix-vect (vector (vector 1 2 3) (vector 4 5 6))))
-;; > (matrix-vect-v Mv)
-;; '#(#(1 2 3) #(4 5 6))
-;; > {Mv[1 0] <- -7}
-;; -7
-;; > (matrix-vect-v Mv)
-;; '#(#(1 2 3) #(-7 5 6))
-;; > {Mv[1][0] <- 10}
-;; . . ../../Scheme-PLUS-for-Racket/main/Scheme-PLUS-for-Racket/overload.rkt:820:13: $bracket-apply$: no matching found in $ovrld-square-brackets-lst$ : failed with those arguments list (#<matrix-vect> 1)
-;; > (overload-square-brackets matrix-vect-line-ref matrix-vect-line-set! (matrix-vect? number?))
-;; > {Mv[1][0] <- 10}
-;; 10
-;; > (matrix-vect-v Mv)
-;; '#(#(1 2 3) #(10 5 6))
+(define $ovrld-square-brackets-lst$ '()) ; list of ((pred ...) (getter . setter))
 
 (define-syntax overload-square-brackets
-
   (syntax-rules ()
+    ;; with the list of the return values of the getter , for the type annotation pass (ignored here) :
+    ;; (overload-square-brackets (flonum?) matrix-vect-ref matrix-vect-set! (matrix-vect? number? number?))
+    ((_ (ret-val ...) getter setter (pred-arg pred-arg1 ...))
+     (overload-square-brackets getter setter (pred-arg pred-arg1 ...)))
+    ((_ getter setter (pred-arg pred-arg1 ...)) ; getter setter and list of predicate to check the arguments
+     (modify-$ovrld-square-brackets-lst$ (list (list pred-arg pred-arg1 ...)
+					       (cons getter setter))))))
 
-    ((_ getter setter (pred-arg pred-arg1 ...))   ;; getter setter and list of predicate to check the arguments
+(define-syntax require-overload-square-brackets
+  (syntax-rules () ((_ . args) (if #f #f))))
 
-	(modify-$ovrld-square-brackets-lst$ (list (list pred-arg pred-arg1 ...)
-						  (cons getter setter))))))
-
-
-;; avoid: set!: cannot mutate module-required identifier in: $ovrld-square-brackets-lst$
 (define (modify-$ovrld-square-brackets-lst$ arg)
   (set! $ovrld-square-brackets-lst$ (cons arg $ovrld-square-brackets-lst$)))
 
+;; the (getter . setter) whose predicates match the arguments (the container and the indexes)
+(define (find-getter-and-setter-for-overloaded-square-brackets args-lst)
+  (or (any (lambda (pred-proc-list)
+	     (and (check-arguments (car pred-proc-list) args-lst)
+		  (cadr pred-proc-list)))
+	   $ovrld-square-brackets-lst$)
+      (error 'bracket-apply
+	     (format #f "no matching found in $ovrld-square-brackets-lst$ : failed with those arguments list ~a" args-lst))))
 
-;; example, return : '(#<procedure:vector-ref> . #<procedure:vector-set!>)
-(define (find-getter-and-setter-for-overloaded-square-brackets args-lst) 
+(define (find-getter-for-overloaded-square-brackets args-lst)
+  (car (find-getter-and-setter-for-overloaded-square-brackets args-lst)))
 
-  	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   (check-arguments pred-list args-lst))
-	 
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   (if (check-args-lst (car pred-proc-list))
-	       (car (cdr  pred-proc-list))
-	       #f))
-	 
-	 (define proc-search-result (any test-proc $ovrld-square-brackets-lst$ )) ; search for a procedure matching arguments
-	 
-	 (if proc-search-result
-	     proc-search-result
-	     (error '$bracket-apply$ "failed with those arguments list : ~a" args-lst)))
-       
+(define (find-setter-for-overloaded-square-brackets args-lst)
+  (cdr (find-getter-and-setter-for-overloaded-square-brackets args-lst)))
 
-;; > (find-getter-for-overloaded-square-brackets '(#(1 2 3) 1))
-;; #<procedure:vector-ref>
-(define (find-getter-for-overloaded-square-brackets args-lst) 
-
-  
-  (define (check-args-lst pred-list) ; check arguments list match predicates
-    ;;(display "check-args-lst : pred-list =") (display pred-list) (newline)
-    (check-arguments pred-list args-lst))
-	 
-  (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-    ;;(display "test-proc : pred-proc-list =") (display pred-proc-list) (newline)
-    (if (check-args-lst (car pred-proc-list))
-	(car (cdr  pred-proc-list))
-	#f))
-  
-  (define proc-search-result (any test-proc $ovrld-square-brackets-lst$ )) ; search for a procedure matching arguments
-
-  ;;(display "find-getter-for-overloaded-square-brackets : args-lst = ") (display args-lst) (newline) (newline)
-  
-  (if proc-search-result
-      (car proc-search-result)
-      (error '$bracket-apply$ "no matching found in $ovrld-square-brackets-lst$ : failed with those arguments list ~a" args-lst)))
-
-
-
-(define (find-setter-for-overloaded-square-brackets args-lst) 
-	 
-	 (define (check-args-lst pred-list) ; check arguments list match predicates
-	   (check-arguments pred-list args-lst))
-	 
-	 (define (test-proc pred-proc-list) ; test the procedure if it matches with arguments
-	   (if (check-args-lst (car pred-proc-list))
-	       (car (cdr  pred-proc-list))
-	       #f))
-	 
-	 (define proc-search-result (any test-proc $ovrld-square-brackets-lst$ )) ; search for a procedure matching arguments
-	 
-	 (if proc-search-result
-	     (cdr proc-search-result)
-	     (error '$bracket-apply$ "no matching found in $ovrld-square-brackets-lst$ : failed with those arguments list ~a" args-lst)))
-
-
-
-
-) ; end module
+) ; end library

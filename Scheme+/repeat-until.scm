@@ -1,3 +1,7 @@
+;; Translated from Scheme+ for Guile (repeat-until.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (repeat-until.rkt) for Guile.
+
 ; This file is part of Scheme+
 
 ;; Copyright 2021-2024 Damien MATTEI
@@ -16,11 +20,21 @@
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-(define-library (Scheme+ repeat-until) ; R7RS
 
-  (import (kawa base))
 
-  (export repeat)
+(define-library (Scheme+ repeat-until)
+
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat)
+	(Scheme+ nfx))
+
+  (export
+	repeat)
+
+	
+
+  	
 
 
 ;; scheme@(guile-user)> (define i 5)
@@ -32,12 +46,29 @@
 ;; 1
 ;; 0
 
-(define-syntax repeat
-  (syntax-rules (until)
-    ((repeat b1 ...
-       until pred)
-     (let loop () b1 ... (when (not pred) (loop))))))
+	(define-syntax repeat
+	  
+	  (syntax-rules (until)
+	    
+	    ((repeat b1 ...
+		     until pred)
+	     ;;until pred e1 ...) ; ellipsis not allowed here ! was to try to allow direct infix expressions too
+	     ;; this can only be done the way i made it for 'if' : with-syntax and parser
+	     
+	     (let loop ()
+	       b1
+	       ...
+	       (when (not pred) ;;(not ($nfx$ pred e1 ...))
+		 (loop))))))
 
-) ; end module
+
+	
+	    
+	    
+
+	
 
 
+ ; end library
+
+) ; end library

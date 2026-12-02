@@ -5,3 +5,6 @@
 *.scm~
 *.scm#*
 .#*.scm
+
+# the classes compiled by Kawa (make)
+*.class

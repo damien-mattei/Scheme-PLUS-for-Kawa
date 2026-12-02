@@ -1,3 +1,7 @@
+;; Translated from Scheme+ for Guile (n-arity.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (n-arity.rkt) for Guile.
+
 ;; This file is part of Scheme+
 
 ;; Copyright 2024 Damien MATTEI
@@ -15,17 +19,24 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-;; Kawa version
 
-(define-library (Scheme+ n-arity) ; R7RS
 
-  (import (kawa base)
-	  (Scheme+ operators)
-	  ;(Scheme+ operators-list) ; seems useless
-	  )
+(define-library (Scheme+ n-arity)
+
+  (import
+	(except (kawa base) substring)
+	(Scheme+ kawa-compat)
+	(Scheme+ operators))
+
+  (export
+	n-arity)
+
+  
+
+  
 	  
-  (export n-arity)
 
+  ; transform a binary expression in n-ary one
   
 ;; initially written for logical expression of OR / AND
 ;; should works for every associative operator
@@ -112,7 +123,7 @@
 	       append
 	       (map (make-collect-leaves-operator opera) (args expr))))))
      
-     (else ;; safe else, will not touch non associative operators
+     (else ;; safe else, will not touch non always associative operators (- could be or not !) TODO: deal operator like -
       (let ((opera (operator expr)))
 	(cons opera
 	      (map n-arity (args expr)))))))
@@ -138,6 +149,7 @@
 	  ((ADD-op? oper) isADD?)
 	  ((DEFINE-op? oper) isDEFINE?)
 	  ((ASSIGNMENT-op? oper) isASSIGNMENT?)
+	  ((FLOW-op? oper) isFLOW?)
 
 	  (else ; fonction generique pour tous les operateurs ( non syntaxiques )
 	   (lambda (expr) (and (pair? expr) (equal? (car expr) oper)))))))
@@ -159,6 +171,9 @@
 		  (apply append (map collect-leaves-operator (args expr))))
 		 (else (list (n-arity expr)))))))
 
-        collect-leaves-operator)))) ;  end module
+        collect-leaves-operator)))
 
 
+ ;  end module
+
+) ; end library

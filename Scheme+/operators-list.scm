@@ -1,6 +1,10 @@
+;; Translated from Scheme+ for Guile (operators-list.scm) for Kawa.
+
+;; Translated from Scheme+ for Racket (operators-list.rkt) for Guile.
+
 ;; This file is part of Scheme+
 
-;; Copyright 2025 Damien MATTEI
+;; Copyright 2024-2025 Damien MATTEI
 
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -15,162 +19,349 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-(define-library (Scheme+ operators-list) ; R7RS
+
+;; code from Scheme+R6RS
+
+  
+(define-library (Scheme+ operators-list)
 
   (import
-      (kawa base))
-  
-  (export definition-operator
-	  assignment-operator
-	  
-	  infix-operators-lst-for-parser
-	  
-	  definition-operator-syntax
-	  assignment-operator-syntax
-	  
-	  infix-operators-lst-for-parser-syntax ; bug: export can not work in macro expand ! unless define-early-constant is used
-	  
-	  get-infix-operators-lst-for-parser-syntax ; for Kawa
-	  get-operators-lst-syntax
+	(except (kawa base) append assoc assq assv caaaar caaadr caaar caadar caaddr caadr caar cadaar cadadr cadar caddar cadddr caddr cadr car cdaaar cdaadr cdaar cdadar cdaddr cdadr cdar cddaar cddadr cddar cdddar cddddr cdddr cddr cdr cons for-each length list list-copy list-ref make-list map member memq memv null? pair? reverse reverse! set-car! set-cdr! substring)
+	(Scheme+ kawa-compat)
+	(srfi 1)
+	(Scheme+ syntax)
+	(Scheme+ map-nested))
 
-	  
-	  
-	  operators-lst
-	  operators-lst-syntax)
+  (export
+	definition-operator
+	assignment-operator
+	exponentiation-operator
+	infix-operators-lst-for-parser
+	right-associative-operators
+	right-associative-operators-syntax
+	right-associative?
+	definition-operator-syntax
+	assignment-operator-syntax
+	exponentiation-operator-syntax
+	arithmetic-operator-syntax
+	infix-operators-lst-for-parser-syntax
+	operators-lst
+	operators-lst-syntax
+	arithmetic-operator-lst-syntax
+	strict-precedence-over-minus
+	in/equalities-operator-syntax
+	insert-in-postfix-lst
+	member-in-postfix-lst
+	get-postfix-lst
+	reset-postfix-lst!
+	insert-in-prefix-unary-lst
+	member-in-prefix-unary-lst
+	get-prefix-unary-lst
+	reset-prefix-unary-lst!
+	insert-in-executables-lst
+	member-in-executables-lst
+	get-executables-lst
+	reset-executables-lst!
+	insert-in-data-lst
+	member-in-data-lst
+	get-data-lst
+	reset-data-lst!)
 
+	
 
-(define-early-constant definition-operator (list '<+ '+>
-				  '⥆ '⥅
-				  ':+ '+:))
+	
 
-(define-early-constant assignment-operator (list '<- '->
-				  '← '→
-				  ':=  '=:
-				  '<v 'v>
-				  '⇜ '⇝))
+	
 
+;;  from syntax we create the quoted operators symbols with syntax->datum, but we could have done the reverse (with datum->syntax)
+	
+;(define orig-+ +)
+	
 
-(define-early-constant infix-operators-lst-for-parser
-
-  (list
-    
-   (list 'expt '**)
-   (list '* '/ '%)
- 
-   (list '+ '-)
-   
-   (list '<< '>>)
-   
-   (list '&)
-   (list '^)
-   (list '∣)
-   
-   (list '< '> '= '≠ '<= '>= '<>)
-
-   (list 'and)
-   
-   (list 'or)
-    
-   (append assignment-operator 
-	   definition-operator)
-     
-   )
-  
-  )
-
-
-
-;; some comments because i do not understand (kawa incompatibility) this output:
-;; !0-generic : operator-precedence=((#<syntax#331 expt in #728>
-;;                                    #<syntax#332 ** in #729>)
-;;                                   (#<syntax#333 * in #730>
-;;                                    #<syntax#334 / in #731>
-;;                                    #<syntax#335 % in #732>)
-;;                                   (#<syntax#336 + in #733>
-;;                                    #<syntax#337 - in #734>)
-;;                                   (#<syntax#338 << in #735>
-;;                                    #<syntax#339 >> in #736>)
-;;                                   (#<syntax#340 & in #737>
-;;                                    #<syntax#341 ∣ in #738>)
-;;                                   (#<syntax#342 < in #739>
-;;                                    #<syntax#343 > in #740>
-;;                                    #<syntax#344 = in #741>
-;;                                    #<syntax#345 ≠ in #742>
-;;                                    #<syntax#346 <= in #743>
-;;                                    #<syntax#347 >= in #744>
-;;                                    #<syntax#348 <> in #745>)
-;;                                   (#<syntax#349 and in #746>)
-;;                                   (#<syntax#350 or in #747>)
-;;                                   (#<syntax#322 <- in #718>
-;;                                    #<syntax#323 -> in #719>
-;;                                    #<syntax#324 ← in #720>
-;;                                    #<syntax#325 → in #721>
-;;                                    #<syntax#326 := in #722> =:
-;;                                    #<syntax#327 <v in #724>
-;;                                    #<syntax#328 v> in #725>
-;;                                    #<syntax#329 ⇜ in #726>
-;;                                    #<syntax#330 ⇝ in #727>)
-;;                                   (#<syntax#317 <+ in #712>
-;;                                    #<syntax#318 +> in #713>
-;;                                    #<syntax#319 ⥆ in #714>
-;;                                    #<syntax#320 ⥅ in #715>
-;;                                    #<syntax#321 :+ in #716> +:))
-
-
+;; Kawa : the lists of operators are read at expansion time by the macros (the square brackets , $nfx$ ...) : the
+;; data of a library are not initialized at compile time , they are early constants (computed at compile time)
 (define-early-constant definition-operator-syntax (list #'<+ #'+>
 					 #'⥆ #'⥅
-					 #':+ ;;(syntax +:) ;#'+:
+					 #':+ #'|+:|
 					 ))
 
-(define-early-constant assignment-operator-syntax (list #'<- #'->
-					 #'← #'→
-					 #':= ;;(syntax =:) ;#'=:
-					 #'<v #'v>
-					 #'⇜ #'⇝))
 
+
+(define-early-constant definition-operator (map syntax->datum definition-operator-syntax))
+
+;; ???????? a quoi ça devait servir ?
+;;(define single-variable-assignment-operator-syntax (list #'<- #'->))
+
+
+(define-early-constant assignment-operator-syntax ;;(append single-variable-assignment-operator-syntax
+					   (list #'<- #'->
+					         #'← #'→
+					         #':= #'|=:| 
+					         #':=> ; the walrus operator
+					         #'<v #'v>
+					         #'⇜ #'⇝));)
+  
+(define-early-constant assignment-operator (map syntax->datum assignment-operator-syntax))
+
+
+(define-early-constant exponentiation-operator-syntax (list #'expt #'**))
+
+
+(define-early-constant exponentiation-operator (map syntax->datum exponentiation-operator-syntax))
+
+
+;; the operators that are right-associative for the Pratt parser (pratt-infix-parser.rkt) : today only
+;; expt/** , aliased from exponentiation-operator-syntax so there is a single place to extend if another
+;; right-associative operator is ever added.
+(define-early-constant right-associative-operators-syntax exponentiation-operator-syntax)
+(define-early-constant right-associative-operators exponentiation-operator)
+
+(define (right-associative? op)
+  (member-generic op right-associative-operators-syntax))
+
+
+
+
+;; precedence lists
+
+
+(define-early-constant calculus-operator-syntax (list (list #'* #'/ #'% #'· #'×)
+				       ;;(list #'·) ; symbolic logic And
+				       (list #'⊕) ; symbolic Xor
+				       (list #'- #'+)
+				       (list #'<< #'>>)
+				       (list #'&)
+				       (list #'^) ; bitwise xor
+				       (list #'∣) ; it is not the keyboard character because reserved in Racket !
+				       ))
+
+(define-early-constant in/equalities-operator-syntax (list #'< #'> #'= #'≠ #'<= #'>= #'<> #'≤ #'≥ #'equal?))
+
+(define-early-constant arithmetic-operator-syntax (append (list exponentiation-operator-syntax)
+					   calculus-operator-syntax
+					   (list in/equalities-operator-syntax)
+					   (list (list #'and))
+					   (list (list #'or))))
 
 
 (define-early-constant infix-operators-lst-for-parser-syntax
 
-  (list
-    (list #'expt #'**)
-    (list #'* #'/ #'%)
-    (list #'+ #'-)
-	
-    (list #'<< #'>>)
-
-    (list #'& #'∣)
-
-    (list #'< #'> #'= #'≠ #'<= #'>= #'<>)
-
-    (list #'and)
-
-    (list #'or)
-
-    assignment-operator-syntax
-    definition-operator-syntax 
-    )
-
-  )
+  `(,(list #'∘)
+    ,@arithmetic-operator-syntax
+    ,(list #'~>) ; for Qi
+    ,assignment-operator-syntax
+    ,definition-operator-syntax))
 
 
-(define (get-infix-operators-lst-for-parser-syntax)
-  
-  ;(display "operators-list : get-infix-operators-lst-for-parser-syntax: infix-operators-lst-for-parser-syntax = ") (display infix-operators-lst-for-parser-syntax) (newline)
-  infix-operators-lst-for-parser-syntax
-  )
+(define-early-constant infix-operators-lst-for-parser (map-nested syntax->datum infix-operators-lst-for-parser-syntax))
 
-(define (get-operators-lst-syntax)
-  operators-lst-syntax)
 
 
 ;; liste à plate des operateurs
+
+(define-early-constant arithmetic-operator-lst-syntax
+  (apply append arithmetic-operator-syntax))
+
+
 (define-early-constant operators-lst
   (apply append infix-operators-lst-for-parser))
+
+
+
 
 (define-early-constant operators-lst-syntax
   (apply append infix-operators-lst-for-parser-syntax))
 
+(define-early-constant strict-precedence-over-minus (take-while (lambda (x) (not (datum=? x #'-)))
+						 operators-lst-syntax))
 
 
-) ; end module
+;; (define infix-operators-lst-for-parser
+
+;;   (list
+
+;;    (list '∘) ; composition operator (for functions) Option + k  on MacOS
+    
+;;    exponentiation-operator
+   
+;;    (list '* '/ '% '·) ;; for:a ² + 2 · a · b + b ²      AltGr + Maj + 1 --> · on french keyboard ,Option + h on MacOS
+
+;;    ;;(list '·) ; symbolic logic And   
+
+;;    (list '⊕) ; symbolic logic Xor
+ 
+;;    (list '- '+) ; note + could be used as symbolic logic Or, for this reason and operator precedence i put And and Xor above
+   
+;;    (list '<< '>>)
+   
+;;    (list '&)
+;;    (list '^)
+;;    (list '∣)
+   
+;;    (list '< '> '= '≠ '<= '>= '<> 'equal?)
+
+;;    (list 'and)
+   
+;;    (list 'or)
+    
+;;    (append assignment-operator 
+;; 	   definition-operator)
+     
+;;    )
+  
+;;   )
+
+
+;; Kawa : a cell (read at expansion time , modified : an early constant can not be set!)
+(define-early-constant postfix-lst-cell (vector '(!)))
+
+(define (insert-in-postfix-lst elem) ; insert it only if not already inside
+  (when (not (member elem (vector-ref postfix-lst-cell 0)))
+    (vector-set! postfix-lst-cell 0 (cons elem (vector-ref postfix-lst-cell 0)))))
+
+(define (member-in-postfix-lst elem)
+  (member elem (vector-ref postfix-lst-cell 0)))
+
+(define (get-postfix-lst)
+  (vector-ref postfix-lst-cell 0))
+
+(define (reset-postfix-lst!) ; each file read starts with only the factorial as postfix operator
+  (vector-set! postfix-lst-cell 0 '(!)))
+
+
+;; the prefix unary operators binding as the unary minus : ~ , and those declared in the file with overload-unary-operator ,
+;; require-overload-unary-operator or declare-prefix-operator (see parser-declarations.rkt) ; {a and ¬ b} is (and a (¬ b))
+;; (see group-prefix-operators in infix-prefix-postfix.rkt , not has its own rule , the signs - + theirs)
+;; Kawa : a cell (read at expansion time , modified : an early constant can not be set!)
+(define-early-constant prefix-unary-lst-cell (vector '(~)))
+
+(define (insert-in-prefix-unary-lst elem) ; insert it only if not already inside
+  (when (not (member elem (vector-ref prefix-unary-lst-cell 0)))
+    (vector-set! prefix-unary-lst-cell 0 (cons elem (vector-ref prefix-unary-lst-cell 0)))))
+
+(define (member-in-prefix-unary-lst elem) ; elem : a symbol or a syntax object
+  (define d (if (syntax? elem) (syntax->datum elem) elem))
+  (and (symbol? d)
+       (member d (vector-ref prefix-unary-lst-cell 0))
+       #t))
+
+(define (get-prefix-unary-lst)
+  (vector-ref prefix-unary-lst-cell 0))
+
+(define (reset-prefix-unary-lst!) ; each file read starts with only ~
+  (vector-set! prefix-unary-lst-cell 0 '(~)))
+
+;; the procedures and macros known by the infix parser, in addition to those of Racket (see known-program? in program-type.rkt) :
+;; defined in the file, typed with a type of procedure, overloaded (see parser-declarations.rkt)
+;; Kawa : a cell (read at expansion time , modified : an early constant can not be set!)
+(define-early-constant executables-lst-cell (vector '()))
+
+(define (insert-in-executables-lst elem) ; insert it only if not already inside
+  (when (not (member elem (vector-ref executables-lst-cell 0)))
+    (vector-set! executables-lst-cell 0 (cons elem (vector-ref executables-lst-cell 0)))))
+
+(define (member-in-executables-lst elem)
+  (member elem (vector-ref executables-lst-cell 0)))
+
+(define (get-executables-lst)
+  (vector-ref executables-lst-cell 0))
+
+(define (reset-executables-lst!)
+  (vector-set! executables-lst-cell 0 '()))
+
+
+;; the variables typed with a type which is not a procedure, example: (type flonum? x y)
+;; an expression starting with such a variable can not be a call, so (x 3 +) is postfix (see infix-prefix-postfix.rkt)
+;; Kawa : a cell (read at expansion time , modified : an early constant can not be set!)
+(define-early-constant data-lst-cell (vector '()))
+
+(define (insert-in-data-lst elem) ; insert it only if not already inside
+  (when (not (member elem (vector-ref data-lst-cell 0)))
+    (vector-set! data-lst-cell 0 (cons elem (vector-ref data-lst-cell 0)))))
+
+(define (member-in-data-lst elem)
+  (member elem (vector-ref data-lst-cell 0)))
+
+(define (get-data-lst)
+  (vector-ref data-lst-cell 0))
+
+(define (reset-data-lst!)
+  (vector-set! data-lst-cell 0 '()))
+
+
+#;(define (declare-postfix-operator op) 
+  (insert-in-postfix-lst op))
+
+;; now in parser-declarations.rkt : the operator is also stored at the compilation, for the parser called by def+ , define+ ...
+#;(define-syntax declare-postfix-operator
+  (syntax-rules ()
+    ((_ op) 
+     (insert-in-postfix-lst (quote op)))))
+
+
+;; replaced by verify-if-declaration-for-parser-then-store-it in parser-declarations.rkt
+#;(define (verify-if-declare-postfix-operator-then-store-it-for-proc datum)  ; return a boolean
+  (if (and (list? datum)
+           (not (null? datum))
+           (eq? (car datum) 'declare-postfix-operator))
+      (begin
+        (insert-in-postfix-lst (cadr datum))
+        #t)
+      #f))
+
+;; replaced by verify-if-declaration-for-parser-then-store-it in parser-declarations.rkt
+#;(define (verify-if-declare-postfix-operator-then-store-it datum)  ; return a boolean
+  (if (and (list? datum)
+           (not (null? datum))
+           (eq? (car datum) 'declare-postfix-operator))
+      (begin
+        (insert-in-postfix-lst (cadr datum))
+        (display "Parser : main.rkt : Postfix operators list :") (display (get-postfix-lst)) (newline)
+        #t)
+      #f))
+
+
+#;(define oper-equiv-syntax (list (cons #'* #'orig-*)
+				(cons #'- #'orig--)
+				(cons #'+ #'orig-+)
+				(cons #'/ #'orig-/)))
+
+;(define oper-equiv-symb (map-nested-pair syntax->datum oper-equiv-syntax))
+
+;(define oper-equiv (append oper-equiv-syntax oper-equiv-symb))
+
+;(displayln orig-+)
+
+#;(define oper-equiv-symbol-syntax (list (cons '* #'orig-*)
+				       (cons '- #'orig--)
+				       (cons '+ #'orig-+)
+				       (cons '/ #'orig-/)))
+
+
+
+
+ ; end module
+
+
+
+;; > {1 & 1 ^ 0}
+
+
+;; (^ (& 1 1) 0)
+;; 1
+
+
+;; > {1 & 1 ^ 1}
+
+
+;; (^ (& 1 1) 1)
+;; 0
+
+
+;; > {1 & 1 ^ 1 ∣ 1}
+
+
+;; (∣ (^ (& 1 1) 1) 1)
+;; 1
+
+) ; end library
