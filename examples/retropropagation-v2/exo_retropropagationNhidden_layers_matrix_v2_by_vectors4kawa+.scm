@@ -16,7 +16,11 @@
 ;     converts this program and the library (matrix+) of matrix+.scm in output_files_directory/ , compiles the
 ;     library in libraries_classes_directory/ and the program in classes_files_directory/
 ;   make retro
-;     runs the compiled program (about 1 min 15 s with the type annotation)
+;     runs the compiled program (about 1 min 15 s with the type annotation) , as by hand with kawa or java (the
+;     libraries of Scheme+ , the library of matrices , the class of the program , then the name of the class) :
+;       CLASSPATH=../..:libraries_classes_directory:classes_files_directory kawa exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+
+;       java -cp /usr/local/share/kawa/lib/kawa.jar:../..:libraries_classes_directory:classes_files_directory exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+
+;     (kawa.jar : the run time of Kawa , in the directory lib/ of the installation of Kawa)
 ;   make retro-script
 ;     runs it as a script :
 ;       CLASSPATH=../..:libraries_classes_directory kawa output_files_directory/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.scm
@@ -60,7 +64,7 @@ ANNOTATION-ON
       (exact (floor (* n (java.lang.Math:random))))
       (* n (java.lang.Math:random))))
 
-(define (uniform-dummy dummy1 dummy2) {-1 + (random 2.0)})
+(define (uniform-dummy dummy1 dummy2) {-1.0 + (random 2.0)})
 
 ; return a random number between [inf, sup]
 (define (uniform-interval inf sup)
@@ -71,20 +75,20 @@ ANNOTATION-ON
 ; sigmoïde
 (define (σ z̃)
   (type ℝ z̃)
-  {1 / (1 + (exp (- z̃)))})
+  {1.0 / (1.0 + (exp (- z̃)))})
 
 ; some derivatives
 (define (der_tanh z z̃)
   (type ℝ z)
-  {1 - z ** 2})
+  {1.0 - z ** 2})
 
 (define (der_σ z z̃)
   (type ℝ z)
-  {z * {1 - z}})
+  {z * {1.0 - z}})
 
 (define (der_atan z z̃)
   (type ℝ z̃)
-  {1 / (1 + z̃ ** 2)})
+  {1.0 / (1.0 + z̃ ** 2)})
 
 
 
@@ -150,7 +154,7 @@ but will it works with all Scheme+ parser?
 		 
 		 {lnc <+ (vector-length nc)}
 
-		 (define (make-vector-zero lg) (make-vector lg 0))
+		 (define (make-vector-zero lg) (make-vector lg 0.0))
 
 		 (declare z z̃ M ᐁ)
 		 
@@ -232,7 +236,7 @@ but will it works with all Scheme+ parser?
 
        ;; create an array with 1 in front for the bias coefficient
        
-       {z_1 <- #(1) + z[i]} ; + operator has been overloaded to append scheme vectors
+       {z_1 <- #(1.0) + z[i]} ; + operator has been overloaded to append scheme vectors
 
        ;;(display "z_1 = ") (display z_1) (newline)
 
@@ -265,7 +269,7 @@ but will it works with all Scheme+ parser?
   ;; calcul des stimuli reçus par la couche cachée d'indice i+1 à-partir de la précedente
 
   ;; create a list with 1 in front for the bias coefficient
-  {z_1 <- #(1) + z[i]}
+  {z_1 <- #(1.0) + z[i]}
 
   {z̃[i + 1] <- M[i] * z_1} ; z̃ = matrix * vector , return a vector
 
@@ -393,7 +397,7 @@ but will it works with all Scheme+ parser?
 	  (type ℝ {z[][]})
 
           (display "Test des exemples :") (newline)
-          {err <+ 0}
+          {err <+ 0.0}
 
 	  (declare entree sortie_attendue ᐁ)
 	  (type vector? sortie_attendue)
@@ -423,14 +427,14 @@ but will it works with all Scheme+ parser?
 
 {r1 <+ (make-ReseauRetroPropagation
 	     nbiter: 5000
-	     ηₛ: 10
+	     ηₛ: 10.0
 	     activation_function_hidden_layer: σ
 	     activation_function_output_layer: σ
 	     activation_function_hidden_layer_derivative: der_σ
 	     activation_function_output_layer_derivative: der_σ)}
 
-{Lexemples1 <+ #((#(1) . #(0))
-		 (#(0) . #(1)))}  ; use pairs in Scheme instead of vectors in Python
+{Lexemples1 <+ #((#(1.0) . #(0.0))
+		 (#(0.0) . #(1.0)))}  ; use pairs in Scheme instead of vectors in Python
 
 (init-reseau #(1 2 1) r1)
 
@@ -455,10 +459,10 @@ but will it works with all Scheme+ parser?
 	     activation_function_output_layer_derivative: der_σ)}
 
 
-{Lexemples2 <+ #( (#(1 0) . #(1))
-		  (#(0 0) . #(0))
-		  (#(0 1) . #(1))
-		  (#(1 1) . #(0)) )}  ; use pairs in Scheme instead of vectors in Python
+{Lexemples2 <+ #( (#(1.0 0.0) . #(1.0))
+		  (#(0.0 0.0) . #(0.0))
+		  (#(0.0 1.0) . #(1.0))
+		  (#(1.0 1.0) . #(0.0)) )}  ; use pairs in Scheme instead of vectors in Python
 
 (init-reseau #(2 8 1) r2) ; 1' 40" / 2' 25" / 4' 13"
 

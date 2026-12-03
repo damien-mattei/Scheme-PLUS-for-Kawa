@@ -235,6 +235,16 @@ command that loads the program :
 cd examples/retropropagation-v3
 make retro
 </pre>
+The compiled program can also be run by hand , with kawa or with java : the CLASSPATH gives the libraries of Scheme+
+(../..) , the library of matrices (libraries_classes_directory) and the class of the program
+(classes_files_directory) , then comes the name of the class (the name of the file without .scm) ; java needs also
+kawa.jar , the run time of Kawa (in the directory lib/ of the installation of Kawa , /usr/local/share/kawa/lib by
+default) :
+<pre>
+cd examples/retropropagation-v3
+CLASSPATH=../..:libraries_classes_directory:classes_files_directory kawa exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+
+java -cp /usr/local/share/kawa/lib/kawa.jar:../..:libraries_classes_directory:classes_files_directory exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+
+</pre>
 With the type annotation (ANNOTATION-ON in their sources) , compiled : the first version takes 1 min 14 s (NOT 0.1 s ,
 XOR 2.9 s , SINE 71 s) , the second 1 min 12 s (NOT 0.1 s , XOR 3.2 s , SINE 69 s) ; without it , more than one
 hour. In both libraries of matrices the type of the elements is declared ((type ℝ {v1[][]} {v2[][]}) , and the sum

@@ -13,7 +13,11 @@
 ;     converts this program and the library (matrix-by-vectors) of matrix-by-vectors+.scm in output_files_directory/ , compiles the
 ;     library in libraries_classes_directory/ and the program in classes_files_directory/
 ;   make retro
-;     runs the compiled program (about 1 min 15 s with the type annotation)
+;     runs the compiled program (about 1 min 15 s with the type annotation) , as by hand with kawa or java (the
+;     libraries of Scheme+ , the library of matrices , the class of the program , then the name of the class) :
+;       CLASSPATH=../..:libraries_classes_directory:classes_files_directory kawa exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+
+;       java -cp /usr/local/share/kawa/lib/kawa.jar:../..:libraries_classes_directory:classes_files_directory exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+
+;     (kawa.jar : the run time of Kawa , in the directory lib/ of the installation of Kawa)
 ;   make retro-script
 ;     runs it as a script :
 ;       CLASSPATH=../..:libraries_classes_directory kawa output_files_directory/exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+.scm
@@ -128,14 +132,14 @@ ANNOTATION-ON
    ;; les entrées concrètes seront fournies avec la méthode accepte
    (type vector? z {z[]}) ; type annotation for z and for any elements z[i] of z at index i
    (type ℝ {z[][]})
-   {z <- (vector-map (lambda (lg) (make-vector lg 0))
+   {z <- (vector-map (lambda (lg) (make-vector lg 0.0))
 		     nc)}
    (display "z=") (display z) (newline)
 
    ;; z̃[0] is not used as z[0] is x, the initial data
    (type vector? z̃ {z̃[]})
    (type ℝ {z̃[][]})
-   {z̃ <- (vector-map (lambda (lg) (make-vector lg 0))
+   {z̃ <- (vector-map (lambda (lg) (make-vector lg 0.0))
 		      nc)}
    (display "z̃=") (display z̃) (newline)
 

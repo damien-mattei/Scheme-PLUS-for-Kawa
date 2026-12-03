@@ -4,7 +4,7 @@
 (overload-square-brackets (ℝ) matrix-ref matrix-set! (matrix? number? number?))
 (overload-square-brackets (vector?) matrix-line-ref matrix-line-set! (matrix? number?))
 (define (random n) (if (exact-integer? n) (exact (floor (* n (java.lang.Math:random)))) (* n (java.lang.Math:random))))
-(define (uniform-dummy dummy1 dummy2) (+ -1 (random 2.0)))
+(define (uniform-dummy dummy1 dummy2) (+ -1.0 (random 2.0)))
 (define (uniform-interval inf ::<double> sup ::<double>)
   (define gap ::<double> (orig-- sup inf))
   (+ (double->flonum inf) (random (double->flonum (orig-* gap 1.0)))))
@@ -93,7 +93,7 @@
   (display nc)
   (newline)
   (<+ lnc (vector-length nc))
-  (define (make-vector-zero lg) (make-vector lg 0))
+  (define (make-vector-zero lg) (make-vector lg 0.0))
   (declare z z̃ M ᐁ)
   (<+ nbiter (nbp-get-nbiter nbp))
   (<-vector-vector* z (vector-map make-vector-zero nc))
@@ -139,12 +139,12 @@
   (define (activation_function_output_layer_indexed z̃) (activation_function_output_layer z̃))
   (declare i)
   (for ((<- i 0) (orig-< (as long i) (orig-- (as long n) 2)) (<- i (long->integer (orig-+ (as long i) 1))))
-    (<-vector-vector* z_1 (vector-append #(1) ($bracket-apply-vector-natural$ z i)))
+    (<-vector-vector* z_1 (vector-append #(1.0) ($bracket-apply-vector-natural$ z i)))
     (<-vector-vector* ($bracket-apply-vector-natural$ z̃ i + 1)
       (multiply-matrix-vector ($bracket-apply-vector-natural$ M i) z_1))
     (<-vector-vector* ($bracket-apply-vector-natural$ z i + 1)
       (vector-map activation_function_hidden_layer_indexed ($bracket-apply-vector-natural$ z̃ i + 1))))
-  (<-vector-vector* z_1 (vector-append #(1) ($bracket-apply-vector-natural$ z i)))
+  (<-vector-vector* z_1 (vector-append #(1.0) ($bracket-apply-vector-natural$ z i)))
   (<-vector-vector* ($bracket-apply-vector-natural$ z̃ i + 1)
     (multiply-matrix-vector ($bracket-apply-vector-natural$ M i) z_1))
   (<-vector-vector* ($bracket-apply-vector-natural$ z i + 1)
@@ -216,7 +216,7 @@
   (define z ::<vector> (nbp-get-z nbp))
   (display "Test des exemples :")
   (newline)
-  (<+ err 0)
+  (define err ::<double> 0.0)
   (declare entree sortie_attendue ᐁ)
   (for-each-in (entree-sortie_attendue (vector->list Lexemples))
     (<- entree (car entree-sortie_attendue))
@@ -230,10 +230,10 @@
     (<- ᐁ
       (- ($bracket-apply-vector-natural$ sortie_attendue 0)
         ($bracket-apply-vector-natural$ ($bracket-apply-vector-integer$ z (vector-length z) - 1) 0)))
-    (<- err (fx/fl+ err (double->flonum (orig-* (as double ᐁ) (as double ᐁ))))))
-  (<- err (fx/fl* err 0.5))
+    (<- err (orig-+ err (orig-* (as double ᐁ) (as double ᐁ)))))
+  (<- err (orig-* err 0.5))
   (display "Error on examples=")
-  (display err)
+  (display (double->flonum err))
   (newline))
 (display "################## NOT ##################")
 (newline)
@@ -241,7 +241,7 @@
   (make-ReseauRetroPropagation nbiter:
     5000
     |ηₛ|:
-    10
+    10.0
     activation_function_hidden_layer:
     σ
     activation_function_output_layer:
@@ -250,7 +250,7 @@
     der_σ
     activation_function_output_layer_derivative:
     der_σ))
-(<+ Lexemples1 #((#(1) . #(0)) (#(0) . #(1))))
+(<+ Lexemples1 #((#(1.0) . #(0.0)) (#(0.0) . #(1.0))))
 (init-reseau #(1 2 1) r1)
 (apprentissage Lexemples1 r1)
 (test Lexemples1 r1)
@@ -270,7 +270,7 @@
     der_σ
     activation_function_output_layer_derivative:
     der_σ))
-(<+ Lexemples2 #((#(1 0) . #(1)) (#(0 0) . #(0)) (#(0 1) . #(1)) (#(1 1) . #(0))))
+(<+ Lexemples2 #((#(1.0 0.0) . #(1.0)) (#(0.0 0.0) . #(0.0)) (#(0.0 1.0) . #(1.0)) (#(1.0 1.0) . #(0.0))))
 (init-reseau #(2 8 1) r2)
 (apprentissage Lexemples2 r2)
 (test Lexemples2 r2)
