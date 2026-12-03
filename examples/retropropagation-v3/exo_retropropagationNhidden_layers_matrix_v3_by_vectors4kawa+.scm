@@ -7,12 +7,21 @@
 
 ; Kawa version , translated from examples/racket/exo_retropropagationNhidden_layers_matrix_v3_by_vectors+.rkt of
 ; Scheme+ for Racket.
-; how to run it (Scheme+ for Kawa 20.6) , in the directory examples/ of Scheme+ for Kawa , the libraries of Scheme+
-; compiled (kawa -C) in the directory of Scheme+ for Kawa :
+; how to run it (Scheme+ for Kawa 20.6) , in the directory examples/retropropagation-v3/ of Scheme+ for Kawa , the
+; libraries of Scheme+ compiled (make in the directory of Scheme+ for Kawa) :
 ;   make
-;     converts the Scheme+ files of the directory , this program and the library (matrix-by-vectors) , in
-;     output_files_directory/ , and compiles them in classes_files_directory/
-;   make retro-v3
+;     converts this program and the library (matrix-by-vectors) of matrix-by-vectors+.scm in output_files_directory/ , compiles the
+;     library in libraries_classes_directory/ and the program in classes_files_directory/
+;   make retro
+;     runs the compiled program (about 1 min 15 s with the type annotation)
+;   make retro-script
+;     runs it as a script :
+;       CLASSPATH=../..:libraries_classes_directory kawa output_files_directory/exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+.scm
+;   make retro-repl
+;     starts the REPL of Kawa in this terminal (kawa --console , the same CLASSPATH) , where the program is loaded by :
+;       (load "output_files_directory/exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+.scm")
+;   in the script and in the REPL the classes of the program (classes_files_directory/) are not in the CLASSPATH : Kawa
+;   would load them in place of the source
 ; Differences with Racket :
 ;   - the class of Racket (class object% , init-field , define/public , new , send) is a class of Kawa
 ;     (define-simple-class) : the fields are given to the constructor *init* by make-ReseauRetroPropagation , with
@@ -22,8 +31,8 @@
 ;     comprehensions of SRFI 42 (vector-ec , list-ec) are map and vector-map : Kawa has no SRFI 42 ;
 ;   - random and current-inexact-milliseconds of Racket are written below with Java ;
 ;   - no plot : the Harmonic Oscillator of the Racket version (learning drawn by plot) is not here ;
-;   - the type annotation is not yet available in Kawa (ANNOTATION-ON is ignored) : the overloads and the square
-;     brackets are resolved at run time , NOT and XOR take a few minutes , SINE more than one hour.
+;   - the types of the fields of the class are written again in each method (a class of Kawa has only fields and
+;     methods) : the type annotation needs them.
 
 (import (except (Scheme+) ·) ; · is overloaded by (matrix-by-vectors) for the matrices
 	(matrix-by-vectors))

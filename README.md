@@ -202,24 +202,39 @@ The expected results are read with the name of Kawa of the square brackets (brac
 
 <h3>Examples</h3>
 <p>In <a href="examples">examples/</a> , converted and compiled by <b>make</b> (the <a href="examples/Makefile">Makefile</a> ,
-the libraries of Scheme+ compiled in the parent directory) :</p>
+the libraries of Scheme+ compiled in the parent directory ; the rules shared by the Makefiles of the examples are in
+<a href="examples/common.mk">common.mk</a>). In each directory of examples the converted files are in
+output_files_directory/ , the classes of the libraries in libraries_classes_directory/ and the classes of the programs
+in classes_files_directory/ : a program run as a script or in the REPL is given only the classes of the libraries (the
+classes of the same program , already compiled , would be loaded in place of its source).</p>
 <ul>
 <li><a href="examples/example-sweet%2B.scm">example-sweet+.scm</a> : a small program in sweet-expressions (prime
 numbers , Fibonacci , product of matrices , Newton , if then else , factorial , Collatz , a symbolic adder) , with the
 type annotation , <b>make sweet</b>.</li>
 <li><a href="examples/SssDyna%2B.scm">SssDyna+.scm</a> : the subset sum problem by dynamic programming (an array of
 SRFI 25) , <b>make sssdyna</b>.</li>
-<li>The neural network with N hidden layers and its back propagation , in two versions :
+<li>The neural network with N hidden layers and its back propagation , in two versions , each one in its directory
+with its library of matrices and its Makefile (<b>make</b> in examples/ builds them too) :
 <ul>
-<li><a href="examples/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa%2B.scm">exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.scm</a>
-, translated from Scheme+ for Guile , with the library <a href="examples/matrix%2B.scm">(matrix+)</a> (a record type , *
-overloaded for the matrices) , <b>make retro</b> ;</li>
-<li><a href="examples/exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa%2B.scm">exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+.scm</a>
-, translated from Scheme+ for Racket , with the library <a href="examples/matrix-by-vectors%2B.scm">(matrix-by-vectors)</a>
-(* and · overloaded for the matrices , the square brackets of the matrices overloaded in the library) : the network is a
-class of Kawa (define-simple-class) , built by a procedure with keywords
-(<code>(make-ReseauRetroPropagation nc: #(1 2 1) nbiter: 5000 ...)</code>) , random has a fixed seed , <b>make retro-v3</b>.</li>
+<li><a href="examples/retropropagation-v2">retropropagation-v2/</a> :
+<a href="examples/retropropagation-v2/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa%2B.scm">exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.scm</a>
+, translated from Scheme+ for Guile , with the library <a href="examples/retropropagation-v2/matrix%2B.scm">(matrix+)</a>
+(a record type , * overloaded for the matrices) ;</li>
+<li><a href="examples/retropropagation-v3">retropropagation-v3/</a> :
+<a href="examples/retropropagation-v3/exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa%2B.scm">exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+.scm</a>
+, translated from Scheme+ for Racket , with the library
+<a href="examples/retropropagation-v3/matrix-by-vectors%2B.scm">(matrix-by-vectors)</a> (* and · overloaded for the
+matrices , the square brackets of the matrices overloaded in the library) : the network is a class of Kawa
+(define-simple-class) , built by a procedure with keywords
+(<code>(make-ReseauRetroPropagation nc: #(1 2 1) nbiter: 5000 ...)</code>) , random has a fixed seed.</li>
 </ul>
+In the directory of the version : <b>make retro</b> runs the compiled program , <b>make retro-script</b> runs it as a
+script (Kawa compiles the converted source in memory) , <b>make retro-repl</b> starts the REPL of Kawa and displays the
+command that loads the program :
+<pre>
+cd examples/retropropagation-v3
+make retro
+</pre>
 With the type annotation (ANNOTATION-ON in their sources) , compiled : the first version takes 1 min 14 s (NOT 0.1 s ,
 XOR 2.9 s , SINE 71 s) , the second 1 min 12 s (NOT 0.1 s , XOR 3.2 s , SINE 69 s) ; without it , more than one
 hour. In both libraries of matrices the type of the elements is declared ((type ℝ {v1[][]} {v2[][]}) , and the sum

@@ -10,15 +10,24 @@
 ; use MacVim to show ALL the characters of this file (not Emacs, not Aquamacs)
 ; jeu de couleurs: Torte ou Koehler
 
-; how to run it (Scheme+ for Kawa 20.6) , in the directory examples/ of Scheme+ for Kawa , the libraries of Scheme+
-; compiled (kawa -C) in the directory of Scheme+ for Kawa :
+; how to run it (Scheme+ for Kawa 20.6) , in the directory examples/retropropagation-v2/ of Scheme+ for Kawa , the
+; libraries of Scheme+ compiled (make in the directory of Scheme+ for Kawa) :
 ;   make
-;     converts the Scheme+ files of the directory , this program and the library (matrix+) of matrix+.scm , in
-;     output_files_directory/ , and compiles them in classes_files_directory/
-;   CLASSPATH=..:classes_files_directory kawa output_files_directory/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.scm
+;     converts this program and the library (matrix+) of matrix+.scm in output_files_directory/ , compiles the
+;     library in libraries_classes_directory/ and the program in classes_files_directory/
+;   make retro
+;     runs the compiled program (about 1 min 15 s with the type annotation)
+;   make retro-script
+;     runs it as a script :
+;       CLASSPATH=../..:libraries_classes_directory kawa output_files_directory/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.scm
+;   make retro-repl
+;     starts the REPL of Kawa in this terminal (kawa --console , the same CLASSPATH) , where the program is loaded by :
+;       (load "output_files_directory/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.scm")
+;   in the script and in the REPL the classes of the program (classes_files_directory/) are not in the CLASSPATH : Kawa
+;   would load them in place of the source
 ; translated from the version of Scheme+ for Guile : the class of GOOPS is a record with a constructor with keywords
 ; (nbiter: 5000) , vector-map is the one of R7RS (without the index of SRFI 43) , the vector of the matrices is built
-; by a loop (Kawa has no SRFI 42) ; the type annotation is not yet available in Kawa (ANNOTATION-ON is ignored).
+; by a loop (Kawa has no SRFI 42).
 
 (import (Scheme+)
 	(matrix+))

@@ -340,7 +340,8 @@
 		   (let ((targets (car parts)) (e (cdr parts)))
 		     (for-each (lambda (tg)
 				 (cond ((symbol? tg) (note-value! (lookup tg env) e env))
-				       ((bracket-target? tg) (for-each (lambda (a) (walk a env ints)) (cdr tg)))
+				       ;; an access : as an expression (v[i] : v is a vector , i an integer)
+				       ((bracket-target? tg) (walk tg env ints))
 				       ((list? tg)
 					(let ((vals (and (pair? e) (eq? (car e) 'values) (list? e) (= (length (cdr e)) (length tg))
 							 (cdr e))))
@@ -589,7 +590,9 @@
 		      (re (rewrite e env (context-of-type (and (binding? single) (binding-type single)))))
 		      (rts (map (lambda (tg)
 				  (cond ((bracket-target? tg)
-					 (cons (car tg) (rewrite-all (cdr tg) env (if (eq? (car tg) 'bracket-apply) 'obj 'prim))))
+					 ;; the vector and the indexes of an access to a vector may be primitives ; the other
+					 ;; accesses (bracket-apply , the overloads ...) are procedures of Scheme : values of Scheme
+					 (cons (car tg) (rewrite-all (cdr tg) env (if (memq (car tg) vector-accesses) 'prim 'obj))))
 					(else tg)))
 				targets)))
 		 (if (memq (car x) assignments-targets-first)
