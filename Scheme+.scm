@@ -19,7 +19,7 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-;; version 20.6
+;; version 21.0
 
 ;; use: (use-modules (Scheme+))
 
@@ -301,7 +301,7 @@
 
 
   ;; Guile : the version of Scheme+ (in Racket it is read in info.rkt)
-  (define-early-constant version "20.6")
+  (define-early-constant version "21.0")
 
   (define-early-constant verbose #f) ; otherwise make garbage in curly-infix2prefix4racket
   

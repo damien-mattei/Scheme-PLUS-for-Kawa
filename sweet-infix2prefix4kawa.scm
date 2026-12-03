@@ -48,7 +48,7 @@
 	(SRFI-105 kawa-writer)) ; the writer of the converted code , the big stack (shared with curly-infix2prefix4kawa.scm)
 
 (define version "3.4") ; the version of SRFI 110 for Racket that this parser follows
-(define scheme+-version "20.6")
+(define scheme+-version "21.0")
 
 (define stderr (current-error-port))
 (define stdout (current-output-port))

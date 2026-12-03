@@ -19,7 +19,7 @@
     <p style="text-align: center;"><br>
     </p>
     <h1 style="text-align: center;"><b><span style="color: #000099;">Scheme+</span></b><b><span
-          style="color: #999999;"> <font size="+2">version 20.6 for Kawa Scheme<br>
+          style="color: #999999;"> <font size="+2">version 21.0 for Kawa Scheme<br>
           </font></span></b></h1>
     <p><br>
     </p>
@@ -28,10 +28,10 @@
     The differences are listed below (mainly : &lt;- and := only assign , a variable is defined with &lt;+ , the programs
     are converted by a parser before Kawa runs or compiles them , and the libraries of Scheme+ must be compiled).</p>
 
-<h2><u>Changes of version 20.6:</u></h2>
+<h2><u>Changes of version 21.0:</u></h2>
 <p>Scheme+ for Kawa is updated to the level of <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Guile" target="_blank">Scheme+ for Guile</a>
-version 20.6 , itself at the level of <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket" target="_blank">Scheme+ for Racket</a>
-(the version number is now the one of Guile and Racket) : the libraries of Scheme+ and the parser are translated from
+version 21.0 , itself at the level of <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket" target="_blank">Scheme+ for Racket</a>
+version 21.0 (the version number is now the one of Guile and Racket ; the support of RacketScript concerns only Racket) : the libraries of Scheme+ and the parser are translated from
 the Guile version , with the same features : infix with operator precedence (Pratt parser) , chained comparisons that
 evaluate a middle operand once ({0 &lt; f(x) &lt;= 3}) , superscripts , postfix , square brackets and slices , def with
 return , overloading , type annotation and inference (ANNOTATION-ON) , pragmas CARE-OF-QUOTES-ON / CARE-OF-QUOTES-OFF ,

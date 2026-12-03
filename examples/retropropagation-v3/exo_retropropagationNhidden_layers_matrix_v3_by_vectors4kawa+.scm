@@ -7,7 +7,7 @@
 
 ; Kawa version , translated from examples/racket/exo_retropropagationNhidden_layers_matrix_v3_by_vectors+.rkt of
 ; Scheme+ for Racket.
-; how to run it (Scheme+ for Kawa 20.6) , in the directory examples/retropropagation-v3/ of Scheme+ for Kawa , the
+; how to run it (Scheme+ for Kawa 21.0) , in the directory examples/retropropagation-v3/ of Scheme+ for Kawa , the
 ; libraries of Scheme+ compiled (make in the directory of Scheme+ for Kawa) :
 ;   make
 ;     converts this program and the library (matrix-by-vectors) of matrix-by-vectors+.scm in output_files_directory/ , compiles the
