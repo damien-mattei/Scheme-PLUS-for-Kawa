@@ -113,8 +113,11 @@
 ;; 1
 (define (flatten-then-else-blocks Lr) ; Lr : the arguments of 'if' without the test
   (append-map (lambda (arg)
-		(let ((l (and (syntax? arg)
-			      (syntax->list arg))))
+		;; Kawa : the arguments are syntax objects or plain lists (the expander of Kawa gives a list of the forms of
+		;; a block (then e ...) without a syntax object around it)
+		(let ((l (cond ((syntax? arg) (syntax->list arg))
+			       ((list? arg) arg)
+			       (else #f))))
 		  (if (and l
 			   (not (null? l))
 			   (or (then=? (car l))
@@ -125,7 +128,10 @@
 
 
 ;;(define (call-parse-if-args-syntax Largs) ; Largs = (test e1 ...)
-(define (call-parse-if-args-syntax Largs-with-blocks) ; Largs-with-blocks = (test e1 ...) , e1 ... can be blocks (then ...) (else ...)
+;; Kawa : the identifiers cond , not , else and let of the expansion are given by the macro if (cond-id ...) , made in
+;; its library : the ones of a template made here are not resolved as macros when the macro if is used in a compiled
+;; library (the expansion called cond as a procedure)
+(define (call-parse-if-args-syntax Largs-with-blocks cond-id not-id else-id let-id) ; Largs-with-blocks = (test e1 ...) , e1 ... can be blocks (then ...) (else ...)
 
   ;; the blocks (then e ...) and (else e ...) are put back flat , the test is kept as it is
   (define Largs (if (null? Largs-with-blocks)
@@ -150,14 +156,14 @@
 	 (error "if: syntax error,found (if test then) only: near " Largs))
 	((and (= lenL 2) (else=? e1))
 	 (error "if: syntax error,found (if test else) only: near " Largs))
-	((= lenL 2) #`(cond (#,test #,e1))) ; (if test e1)
+	((= lenL 2) #`(#,cond-id (#,test #,e1))) ; (if test e1)
 	
-	 ((and (= lenL 3) (then=? e1)) #`(cond (#,test ; (if test then e2)
+	 ((and (= lenL 3) (then=? e1)) #`(#,cond-id (#,test ; (if test then e2)
 						#,(third Largs))))
-	 ((and (= lenL 3) (else=? e1)) #`(cond ((not #,test) ; (if test else e2)
+	 ((and (= lenL 3) (else=? e1)) #`(#,cond-id ((#,not-id #,test) ; (if test else e2)
 						 #,(third Largs))))
-	 ((= lenL 3) #`(cond (#,test #,e1)
-			     (else #,(third Largs))))
+	 ((= lenL 3) #`(#,cond-id (#,test #,e1)
+			     (#,else-id #,(third Largs))))
 
 	 (else
 
@@ -204,21 +210,21 @@
 						    
 	    (parse-if-args Lr) ; call the parsing of arguments
 	    
-	    (cond ((null? L-then) #`(cond ((not #,test)
-					   (let ()
+	    (cond ((null? L-then) #`(#,cond-id ((#,not-id #,test)
+					   (#,let-id ()
 					     #,@L-else))))
-		  ((null? L-else) #`(cond (#,test
-					   (let ()
+		  ((null? L-else) #`(#,cond-id (#,test
+					   (#,let-id ()
 					     #,@L-then))))
 		  (else ;; `(if-scheme ,test
 			;; 	    (let ()
 			;; 	      ,@L-then)
 			;; 	    (let ()
 			;; 	      ,@L-else)))))))
-		   #`(cond  (#,test (let ()
+		   #`(#,cond-id  (#,test (#,let-id ()
 				      #,@L-then))
-			    (else
-			     (let ()
+			    (#,else-id
+			     (#,let-id ()
 			       #,@L-else)))))))))
 
 

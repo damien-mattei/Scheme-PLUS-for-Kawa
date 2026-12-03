@@ -34,8 +34,8 @@ version 20.6 , itself at the level of <a href="https://github.com/damien-mattei/
 (the version number is now the one of Guile and Racket) : the libraries of Scheme+ and the parser are translated from
 the Guile version , with the same features : infix with operator precedence (Pratt parser) , chained comparisons that
 evaluate a middle operand once ({0 &lt; f(x) &lt;= 3}) , superscripts , postfix , square brackets and slices , def with
-return , overloading , pragmas CARE-OF-QUOTES-ON / CARE-OF-QUOTES-OFF. The type annotation (ANNOTATION-ON) is not yet
-available in Kawa.</p>
+return , overloading , type annotation and inference (ANNOTATION-ON) , pragmas CARE-OF-QUOTES-ON / CARE-OF-QUOTES-OFF ,
+sweet-expressions (SRFI 110 : the indentation instead of the parenthesis).</p>
 
 <h3>Requirements and build</h3>
 <p>Kawa 3.1.1 (developed and tested with Kawa 3.1.1 and OpenJDK 21 under <b>Linux</b>).</p>
@@ -94,8 +94,8 @@ level of the file , on the rest of the file. The default is KAWA-MODE-OFF (KAWA-
 <li><b>&lt;- and := only assign</b> (set!) , they never define a variable : a variable is defined with <b>&lt;+</b> (or
 define , declare). In Racket := and &lt;- define a name not yet bound. The parser writes a warning on stderr for an
 assignment to a name defined nowhere in the program.</li>
-<li><b>No type annotation yet</b> : a file with ANNOTATION-ON is converted without it (a warning on stderr) , the
-declarations of types are removed. The overloads and the square brackets are then resolved at run time.</li>
+<li><b>The type annotation writes the types of Kawa</b> (below) instead of the operations of racket/flonum and
+racket/fixnum.</li>
 <li>The procedures known by the infix parser (a procedure is not an operand) are those of (kawa base) and of
 (Scheme+).</li>
 <li>The overloaded operator gets its original from the current binding of its name , or from a library given by its
@@ -105,6 +105,68 @@ name : <code>(overload-operator * (kawa base) multiply-matrix-matrix (matrix? ma
 <li>No source locations (the converted file is a new file). A datum comment #;(...) at the top level of a file is
 removed by the parser.</li>
 </ul>
+
+<h3>The type annotation</h3>
+<p>With <b>ANNOTATION-ON</b> the parser infers the types and resolves the overloads , the square brackets and the
+assignments of vectors , as in Racket (the same annotation : the parser gives the code of Racket , checked on the 27
+annotated programs of its tests , 20 in curly infix and 7 in sweet-expressions). Kawa has no fl+ nor fx+ : a final pass (SRFI-105/kawa-types.scm) writes the types
+of Kawa instead :</p>
+<ul>
+<li>the variables whose type is shown by the typed operations are declared where they are bound (parameters , let , do ,
+&lt;+ , the result of a procedure) : flonum? , ℝ , ℝ⁺ give <code>::&lt;double&gt;</code> , fixnum? , ℕ , ℤ , ℕ* , ℤ* give
+<code>::&lt;long&gt;</code> , vector? gives <code>::&lt;vector&gt;</code> ; Kawa then compiles the arithmetic into the
+primitive operations of the JVM. A variable of numbers that receives a value of a type not known (the result of a call
+...) is not declared : a declaration would convert it silently.</li>
+<li><b>(type int i)</b> asks <code>::&lt;int&gt;</code> for the variable i of the procedure : the loops on an int are much
+faster (the product of matrices of the benchmarks : 262 ms with int indexes , 4548 ms with long ones) , but an int has
+32 bits and overflows silently : only on request ,
+never by default (an index of a vector is a good use).</li>
+<li>flexp , flsqrt ... are written java.lang.Math:exp ... ; the operations of a flonum and a fixnum stay the macros of
+Scheme+ (the result of the generic operation : {x * 0} is the exact 0).</li>
+<li>A typed value that leaves the typed code (an argument of a procedure , an element of a list , the result of a
+procedure not typed) is made again a number of Kawa (double-&gt;flonum , long-&gt;integer of Scheme+) : a
+java.lang.Double is not equal? to the flonums of Kawa.</li>
+</ul>
+<p>The benchmarks of Scheme+ for Racket (examples/benchmarks) , in ms , compiled (kawa -C) , Kawa 3.1.1 , OpenJDK 21 :</p>
+<pre>
+                       Scheme   not annotated            annotated
+                                prefix    infix          prefix    infix
+floats (5 000 000)      1194      1574      492            321       37
+product of matrices    11546     10822    17821           4080     3900
+integers (Syracuse)     1149      1118     1095             75       74
+trapezoids               674       698      693            117      117
+</pre>
+
+<h3>Sweet-expressions (SRFI 110)</h3>
+<p>A program can be written with the indentation instead of the parenthesis , as with
+<a href="https://github.com/damien-mattei/SRFI-110-for-Racket" target="_blank">SRFI 110 for Racket</a> (its reader is
+translated for Kawa : SRFI-110/kernel.scm) , with the curly infix and all of Scheme+ , the type annotation included. It
+is converted by the parser sweet-infix2prefix4kawa.scm , with the same options (--kawa , --verbose , --help) :</p>
+<pre>
+CLASSPATH=&lt;directory of Scheme+ for Kawa&gt; kawa &lt;directory of Scheme+ for Kawa&gt;/sweet-infix2prefix4kawa.scm program-sweet+.scm &gt; program.scm
+</pre>
+<p>Example (examples/example-sweet+.scm) :</p>
+<pre>
+import (Scheme+)
+
+define (fib n)
+  if {n &lt; 2}
+    n
+    {fib{n - 1} + fib{n - 2}}
+
+display fib(25)
+</pre>
+<p>is <code>(import (Scheme+)) (define (fib n) (if (&lt; n 2) n (+ (fib (- n 1)) (fib (- n 2))))) (display (fib 25))</code>. An
+empty line ends an expression. As specified by SRFI 110 , a directive written alone at the beginning of a line changes
+the reading from the next datum : <code>#!curly-infix</code> reads the rest of the file with the rules of SRFI 105 ,
+<code>#!sweet</code> goes back to the sweet-expressions , <code>#!no-sweet</code> reads with the read of Kawa. The rules of
+Kawa of the curly infix parser hold too (keywords name: , symbols between bars , #!optional , v[i]). The square
+brackets alone have the meaning of Kawa with --kawa , or after KAWA-MODE-ON written at the top level of the file (not
+by region inside a list as in curly infix). The parser gives the same code as the one of SRFI 110 for Racket , checked
+on its 9 programs (and the 7 annotated ones , with the annotation). The Makefile of examples/ converts the files named
+*-sweet+.scm with this parser , the other ones with curly-infix2prefix4kawa.scm.</p>
+<p>The procedure or of Scheme+ is named || in both syntaxes : the reader of SRFI 105 reads || as the symbol of the two
+characters || , the reader of SRFI 110 (as in Racket) as the empty symbol ; (Scheme+) defines both names.</p>
 
 <h3>Rules of Kawa</h3>
 <ul>
@@ -128,13 +190,23 @@ Scheme+. A colon inside a name is an access to a member of Kawa (<code>r1:appren
 <h3>Tests</h3>
 <p><b>make test</b> (or tests/run-tests.sh) converts and runs the tests of Scheme+ for Guile , translated for Kawa ,
 written with SRFI 64 ; <b>make test-compiled</b> (tests/run-tests.sh --compiled) compiles each converted test and runs
-its class. 686 checks : 674 pass , the 12 others are known differences of Kawa (3 inexact results of Kawa , 1 set! that
-defines a name) or need the type annotation (8).</p>
+its class ; the files *-sweet+.scm are converted by sweet-infix2prefix4kawa.scm. 729 checks : 716 pass , the 13 others
+are known differences of Kawa with Racket : 3 inexact results of Kawa , 1 set! that defines a name , 2 complex numbers of
+the generic log and sqrt of Kawa for -0.0 and +nan.0 (Racket and the annotated code give real numbers) , 7 divisions
+by the exact 0 that give +inf.0 in Kawa (an error in Racket).</p>
+<p>Then the test suite of the sweet-expression reader of the <a href="https://sourceforge.net/p/readable/code"
+target="_blank">Readable project</a> (tests/run-sweet-testsuite.scm , 456 tests) : in the strict SRFI 105 mode 455
+pass , and 1 is a known difference of the read of Kawa that reads the expected result (it reads the symbol \\ as \ ,
+an escape) ; in the mode of Scheme+ the same 7 tests as in Guile differ (the curly brackets are infix with precedence).
+The expected results are read with the name of Kawa of the square brackets (bracket-apply).</p>
 
 <h3>Examples</h3>
 <p>In <a href="examples">examples/</a> , converted and compiled by <b>make</b> (the <a href="examples/Makefile">Makefile</a> ,
 the libraries of Scheme+ compiled in the parent directory) :</p>
 <ul>
+<li><a href="examples/example-sweet%2B.scm">example-sweet+.scm</a> : a small program in sweet-expressions (prime
+numbers , Fibonacci , product of matrices , Newton , if then else , factorial , Collatz , a symbolic adder) , with the
+type annotation , <b>make sweet</b>.</li>
 <li><a href="examples/SssDyna%2B.scm">SssDyna+.scm</a> : the subset sum problem by dynamic programming (an array of
 SRFI 25) , <b>make sssdyna</b>.</li>
 <li>The neural network with N hidden layers and its back propagation , in two versions :
@@ -148,7 +220,13 @@ overloaded for the matrices) , <b>make retro</b> ;</li>
 class of Kawa (define-simple-class) , built by a procedure with keywords
 (<code>(make-ReseauRetroPropagation nc: #(1 2 1) nbiter: 5000 ...)</code>) , random has a fixed seed , <b>make retro-v3</b>.</li>
 </ul>
-Without the type annotation , NOT and XOR take a few minutes , SINE more than one hour.</li>
+With the type annotation (ANNOTATION-ON in their sources) , compiled : the first version takes 1 min 14 s (NOT 0.1 s ,
+XOR 2.9 s , SINE 71 s) , the second 1 min 12 s (NOT 0.1 s , XOR 3.2 s , SINE 69 s) ; without it , more than one
+hour. In both libraries of matrices the type of the elements is declared ((type ℝ {v1[][]} {v2[][]}) , and the sum
+of the product starts at 0.0) : the product is then typed , else each * would go through the overload of * , that
+holds for the whole library in Kawa. In the class of the second version the types of the fields are written
+again in each method : a class of Kawa has only fields and methods , and the annotation needs them to resolve the
+square brackets , + and · of the matrices and vectors.</li>
 </ul>
 
     <h2><u>Previous versions:</u></h2>

@@ -66,11 +66,15 @@
       {(n2 p2) <+ (dim-matrix-vect M2)}
       (when {p1 ≠ n2} (error "matrix-by-vectors.* : matrix product impossible, incompatible dimensions"))
       (type vector? v1 v2 {v1[]} {v2[]}) ; vectors of vectors : v1[i][k] and v2[k][j] are specialized for vectors
+      ;; Kawa : the elements are flonums , as in matrix+.scm : the product below is typed (the overload of * holds for
+      ;; the whole library in Kawa : without these types each * would go through it)
+      (type ℝ {v1[][]} {v2[][]})
       {v1 <+ (matrix-vect-v M1)}
       {v2 <+ (matrix-vect-v M2)}
       (define (res i j)
-	{sum <+ 0}
+	{sum <+ 0.0} ; Kawa : a flonum from the start , sum is then declared ::<double> (with the exact 0 it is not)
 	(type ℕ i j k)
+	(type ℝ sum)
 	(for ({k <+ 0} {k < p1} {k <- k + 1})
 	     {sum <- sum + v1[i][k] * v2[k][j]})
 	sum)

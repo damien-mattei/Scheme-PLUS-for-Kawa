@@ -31,7 +31,9 @@ ORDER=kawa-compat match exponential overload replace set-values-plus source-loca
 LIBRARIES=$(patsubst %,Scheme+/%.class,$(ORDER))
 
 # the converter : its libraries import (Scheme+)
-CONVERTER=SRFI-105/annot-off.class SRFI-105/parser-common.class SRFI-105/SRFI-105-curly-infix.class
+CONVERTER=SRFI-105/scheme-types.class SRFI-105/racket-types.class SRFI-105/annot+.class SRFI-105/kawa-types.class \
+	SRFI-105/parser-common.class \
+	SRFI-105/SRFI-105-curly-infix.class SRFI-105/kawa-writer.class SRFI-110/kernel.class
 
 all: $(LIBRARIES) Scheme+.class $(CONVERTER)
 
@@ -43,9 +45,16 @@ Scheme+/match.class: Scheme+/match.upstream.scm
 
 Scheme+.class: Scheme+.scm $(LIBRARIES)
 
-SRFI-105/annot-off.class: SRFI-105/annot-off.scm Scheme+.class
-SRFI-105/parser-common.class: SRFI-105/parser-common.scm SRFI-105/annot-off.class
+# the type annotation : SRFI-105/annot+.scm is generated from SRFI-105/bootstrapping/annot+.scm (make in that directory)
+SRFI-105/scheme-types.class: SRFI-105/scheme-types.scm Scheme+.class
+SRFI-105/racket-types.class: SRFI-105/racket-types.scm SRFI-105/scheme-types.class
+SRFI-105/annot+.class: SRFI-105/annot+.scm SRFI-105/racket-types.class
+SRFI-105/kawa-types.class: SRFI-105/kawa-types.scm SRFI-105/annot+.class
+SRFI-105/parser-common.class: SRFI-105/parser-common.scm SRFI-105/kawa-types.class
 SRFI-105/SRFI-105-curly-infix.class: SRFI-105/SRFI-105-curly-infix.scm SRFI-105/parser-common.class
+SRFI-105/kawa-writer.class: SRFI-105/kawa-writer.scm SRFI-105/SRFI-105-curly-infix.class
+# the reader of SRFI 110 (sweet-expressions) , for sweet-infix2prefix4kawa.scm
+SRFI-110/kernel.class: SRFI-110/kernel.scm SRFI-105/kawa-writer.class
 
 %.class: %.scm
 	@echo COMPILING $< :
@@ -58,6 +67,6 @@ test-compiled: all
 	tests/run-tests.sh --compiled
 
 clean:
-	rm -f Scheme+/*.class Scheme+.class SRFI-105/*.class tests/*.class
+	rm -f Scheme+/*.class Scheme+.class SRFI-105/*.class SRFI-110/*.class tests/*.class
 
 .PHONY: all test test-compiled clean

@@ -27,7 +27,9 @@
   (import
 	(except (kawa base) substring)
 	(Scheme+ kawa-compat)
-	(only (SRFI-105 annot-off) annot init-annot-data remove-types-and-annotation-markers insert-top-level-markers-in-module)
+	(only (SRFI-105 annot+) annot init-annot-data remove-types-and-annotation-markers insert-top-level-markers-in-module)
+	(SRFI-105 kawa-types)
+	(only (srfi 1) filter)
 	(only (srfi 69) make-hash-table))
 
   (export
@@ -41,60 +43,60 @@
 (define stdout (current-output-port))
 
 ;; the tables of the type annotation , created by init-annot-data
-(define-early-constant ovrld-ht #f)
-(define-early-constant ovrld-ht-n-arity #f)
-(define-early-constant ovrld-ht-proc #f)
-(define-early-constant annot-ht-lst #f)
+;; the tables of the annotation , made by init-annot-data (set! : not early constants , read at run time only)
+(define ovrld-ht #f)
+(define ovrld-ht-n-arity #f)
+(define ovrld-ht-proc #f)
+(define annot-ht-lst #f)
+;; Kawa : the expansion of the macro init-annot-data in its own procedure (inside annotate-or-remove-types , the
+;; compiler of Kawa writes an invalid bytecode : VerifyError , operand stack underflow)
+(define (init-annot-tables!)
+  (init-annot-data ovrld-ht ovrld-ht-n-arity ovrld-ht-proc annot-ht-lst))
 
 
-;; Guile : the flonum and fixnum operations written by the type annotation (fl+ , fx* , fl</fx ...) are replaced by the
-;; generic operations of Guile. In Guile fl+ , fx+ ... ((rnrs arithmetic flonums) , (rnrs arithmetic fixnums)) are
-;; procedures that check their arguments , not compiled inline : the code annotated with them was 5 to 11 times
-;; slower than the same code with the generic operations , that the compiler of Guile compiles inline (measured on
-;; the benchmarks of the manual , 2026-11-17). The other rewritings of the annotation (square brackets , overloads ,
-;; assignments of vectors , procedures typed by the context) are kept : they are faster in Guile too.
-;; orig-+ ... are the original operations (Scheme+ exports them) : an overloaded + of the program is not called.
-(define-early-constant generic-arithmetic
-  '((fl+ . orig-+) (fl- . orig--) (fl* . orig-*) (fl/ . orig-/)
-    (fl< . orig-<) (fl> . orig->) (fl<= . orig-<=) (fl>= . orig->=) (fl= . orig-=) (fl≠ . orig-≠)
-    (fx+ . orig-+) (fx- . orig--) (fx* . orig-*)
-    (fx< . orig-<) (fx> . orig->) (fx<= . orig-<=) (fx>= . orig->=) (fx= . orig-=) (fx≠ . orig-≠)
-    (flabs . abs) (fxabs . abs) (flsqrt . sqrt) (flexp . exp) (fllog . log) (flsin . sin) (flcos . cos)
-    (fltan . tan) (flatan . atan) (flexpt . orig-expt) (flmin . min) (flmax . max) (fxmin . min) (fxmax . max)
-    (flfloor . floor) (flceiling . ceiling) (flround . round) (fltruncate . truncate)
-    (fxquotient . quotient) (fxremainder . remainder) (fxmodulo . modulo) (fxnot . lognot)
-    (fx->fl . exact->inexact) (->fl . exact->inexact)
-    (fl+/fx . orig-+) (fx/fl+ . orig-+) (fl-/fx . orig--) (fx/fl- . orig--) (fl*/fx . orig-*) (fx/fl* . orig-*)
-    (fl//fx . orig-/) (fx/fl/ . orig-/) (flmin/fx . min) (fx/flmin . min)
-    (fl</fx . orig-<) (fx/fl< . orig-<) (fl>/fx . orig->) (fx/fl> . orig->) (fl<=/fx . orig-<=) (fx/fl<= . orig-<=)
-    (fl>=/fx . orig->=) (fx/fl>= . orig->=) (fl=/fx . orig-=) (fx/fl= . orig-=) (fl≠/fx . orig-≠) (fx/fl≠ . orig-≠)))
-
-(define (generic-arithmetic-of x)
-  (cond ((symbol? x) (let ((p (assq x generic-arithmetic))) (if p (cdr p) x)))
-	((and (pair? x) (memq (car x) '(quote quasiquote syntax quasisyntax))) x)
-	((pair? x) (cons (generic-arithmetic-of (car x)) (generic-arithmetic-of (cdr x))))
-	(else x)))
+;; Kawa : the flonum and fixnum operations written by the type annotation (fl+ , fx* , fl</fx ...) and the types they
+;; show are given to the final pass of Kawa (SRFI-105/kawa-types.scm) : the declarations ::double ::long ::vector ,
+;; ::int on request , the operations of Kawa and of java.lang.Math. The environment variable SCHEME_PLUS_KAWA_NO_FINAL
+;; set : the annotated code as the annotation writes it (the code of Racket : for the oracle of the tests).
 
 
 ;; the type annotation when a pragma ANNOTATION-ON has been read in the file (annot-on-read? : get-annot-on-read of the
-;; reader) , otherwise only the removal of the type forms and of the markers of the pragmas
+;; reader) , otherwise only the removal of the type forms and of the markers of the pragmas.
+;; The annotation gets a module (module name kawa form ...) : the forms of a program , or the forms of the body of a
+;; library (define-library name (import ...) (export ...) form ... (begin form ...)) ; the library is made again with
+;; its declarations and the forms annotated in a begin. A file that is a single (module name lang form ...) (the
+;; modules of Racket of the tests of the converter) is given to the annotation as it is , as in Guile.
 (define (annotate-or-remove-types forms-read annot-on-read?)
   (define forms (insert-top-level-markers-in-module forms-read))
+  (define (library-form? f) (and (pair? f) (eq? (car f) 'define-library) (pair? (cdr f))))
+  (define (declaration? d) (and (pair? d) (memq (car d) '(import export include include-ci include-library-declarations
+							       cond-expand))))
+  (define (final-pass body)
+    (if (get-environment-variable "SCHEME_PLUS_KAWA_NO_FINAL")
+	body
+	(kawa-final-pass body (kawa-int-requests forms-read))))
+  (define (annotate body-forms)
+    (init-annot-tables!)
+    (let ((annotated (annot `(module aschemeplusprogram kawa ,@body-forms)
+			    ovrld-ht ovrld-ht-n-arity ovrld-ht-proc annot-ht-lst)))
+      (final-pass (cdddr annotated)))) ; remove the envelope : keep the forms
+  (define (module-form? f) (and (list? f) (pair? f) (eq? (car f) 'module) (pair? (cdr f)) (pair? (cddr f))))
   (cond ((null? forms) '()) ; only pragmas , no code
+	((and annot-on-read? (null? (cdr forms)) (module-form? (car forms)))
+	 (init-annot-tables!)
+	 (let ((annotated (annot (car forms) ovrld-ht ovrld-ht-n-arity ovrld-ht-proc annot-ht-lst)))
+	   (list `(,(car annotated) ,(cadr annotated) ,(caddr annotated) ,@(final-pass (cdddr annotated))))))
 	(annot-on-read?
-	 (let* ((module-form? (and (null? (cdr forms)) ; the file is a single (module ...) form
-				   (list? (car forms))
-				   (not (null? (car forms)))
-				   (eq? 'module (car (car forms)))))
-		(modul (if module-form?
-			   (car forms)
-			   `(module aschemeplusprogram guile ,@forms)))) ; the annotation parser gets a module
-	   (init-annot-data ovrld-ht ovrld-ht-n-arity ovrld-ht-proc annot-ht-lst)
-	   (let ((annotated (generic-arithmetic-of
-			     (annot modul ovrld-ht ovrld-ht-n-arity ovrld-ht-proc annot-ht-lst))))
-	     (if module-form?
-		 (list annotated)
-		 (cdddr annotated))))) ; remove the envelope : keep the forms of the file
+	 (if (and (null? (cdr forms)) (library-form? (car forms)))
+	     (let* ((lib (car forms))
+		    (decls (filter declaration? (cddr lib)))
+		    ;; the forms of the body : the elements of the begin forms , the other forms (markers of pragmas)
+		    (body (apply append (map (lambda (d) (cond ((declaration? d) '())
+							       ((and (pair? d) (eq? (car d) 'begin)) (cdr d))
+							       (else (list d))))
+					     (cddr lib)))))
+	       (list `(define-library ,(cadr lib) ,@decls (begin ,@(annotate body)))))
+	     (annotate forms)))
 	(else
 	 (remove-types-and-annotation-markers forms))))
 

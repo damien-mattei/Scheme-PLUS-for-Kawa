@@ -62,7 +62,7 @@
       (type ℝ {v1[][]} {v2[][]})
       (define (res i j)
 	(type ℕ i j k)
-	{sum <+ 0}
+	{sum <+ 0.0} ; Kawa : a flonum from the start , sum is then declared ::<double> (with the exact 0 it is not)
 	(type ℝ sum)
 	(for ({k <+ 0} {k < p1} {k <- k + 1})
 	     {sum <- sum + v1[i][k] * v2[k][j]})

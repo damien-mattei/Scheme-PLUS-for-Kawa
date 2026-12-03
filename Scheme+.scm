@@ -79,6 +79,7 @@
 
   (export
 	λ define-syntax-rule quote-syntax ; Kawa : Racket and Guile have them , Kawa not (given by kawa-compat)
+	double->flonum long->integer ; Kawa : the boxes written by the type annotation (SRFI-105/kawa-types.scm)
 	def
 	def+
 	return
@@ -154,6 +155,7 @@
 	∛
 	&&
 	∣∣
+	\|\| || ; Kawa : the procedure or under its two names (see below)
 	int
 	!
 	overload-procedure
@@ -314,7 +316,11 @@
 
 ;; Guile : the names of the previous versions of Scheme+ for Guile , kept for the programs written for them
 
-(define-alias || ∣∣) ; the procedure or (∣∣ is U+2223 , | is reserved in Racket)
+;; the procedure or (∣∣ is U+2223 , | is reserved in Racket) , under its two names : || (written \|\| : the symbol of
+;; the two characters || , as the reader of SRFI 105 reads it) and || (read by Kawa as the empty symbol , as the reader
+;; of SRFI 110 reads it , as in Racket)
+(define-alias \|\| ∣∣)
+(define-alias || ∣∣)
 
 
 ;; when and unless with definitions allowed in the body : the ones of (Scheme+ racket-compat)

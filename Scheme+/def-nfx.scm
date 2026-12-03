@@ -71,7 +71,7 @@
 	
 	(define-syntax define 
 
-	  (syntax-rules ()
+	  (syntax-rules (::) ; Kawa : the declaration of a type , x ::double is read x :: double
 
 	    ;; original define for procedures
 	    ((define (name arg ...) body ...)
@@ -112,6 +112,11 @@
 	    ;; y
 	    ;; 0.3334870921408144
 	    
+	    ;; Kawa : a variable with the declaration of its type , (define x ::double 0.0) (written so by the type
+	    ;; annotation , SRFI-105/kawa-types.scm) : the define of Kawa
+	    ((define name :: type value)
+	     (define-scheme name :: type value))
+
 	    ;; at least 2 arguments
 	    ;; DEPRECATED (Scheme+ 18.0) : use (define name {arg1 arg2 arg3 ...})
 	    ((define name   arg1 arg2 arg3 ...)

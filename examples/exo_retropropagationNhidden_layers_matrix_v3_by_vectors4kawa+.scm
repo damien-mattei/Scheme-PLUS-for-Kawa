@@ -34,6 +34,12 @@ ANNOTATION-ON
 ;; Kawa an overload of + holds for the whole file : it is written before any use of +
 (overload-operator + (vector?) vector-append (vector? vector?))
 
+;; the overloads of the library (matrix-by-vectors) , restated for the type annotation as in Racket (nothing at run time :
+;; the library makes them) : M[i j] is a flonum (matrix-vect-ref) , M[i] a vector , M · v a vector
+(require-overload-square-brackets (ℝ) matrix-vect-ref matrix-vect-set! (matrix-vect? number? number?))
+(require-overload-square-brackets (vector?) matrix-vect-line-ref matrix-vect-line-set! (matrix-vect? number?))
+(require-overload-operator · multiply-matrix-vector (matrix-vect? vector?))
+
 (type ℝ pi)
 (define pi (* 4.0 (atan 1.0)))
 
@@ -142,6 +148,13 @@ ANNOTATION-ON
 
 
   ((accepte_et_propage x) ; on entre des entrées et on les propage
+   ;; the types of the fields (written at the level of the class in Racket : a class of Kawa has only fields and
+   ;; methods , the types of the fields are written again in each method that uses them)
+   (type #() nc)
+   (type ℕ {nc[]} nbiter)
+   (type vector? z {z[]} z̃ {z̃[]} M ᐁ {ᐁ[]})
+   (type ℝ {z[][]} {z̃[][]} {ᐁ[][]})
+   (type matrix-vect? {M[]}) ; M[i][k j] calls matrix-vect-ref directly
    (type vector? x)
    (when {vector-length(x) ≠ vector-length(z[0])}
      (display "accepte_et_propage : Mauvais nombre d'entrées !") (newline)
@@ -176,6 +189,13 @@ ANNOTATION-ON
 
 
   ((apprentissage Lexemples) ; apprentissage des poids par une liste d'exemples
+   ;; the types of the fields (written at the level of the class in Racket : a class of Kawa has only fields and
+   ;; methods , the types of the fields are written again in each method that uses them)
+   (type #() nc)
+   (type ℕ {nc[]} nbiter)
+   (type vector? z {z[]} z̃ {z̃[]} M ᐁ {ᐁ[]})
+   (type ℝ {z[][]} {z̃[][]} {ᐁ[][]})
+   (type matrix-vect? {M[]}) ; M[i][k j] calls matrix-vect-ref directly
    (type vector? Lexemples)
    {ip <+ 0} ; numéro de l'exemple courant
    (type ℕ ip)
@@ -252,6 +272,13 @@ ANNOTATION-ON
 
 
   ((test Lexemples)
+   ;; the types of the fields (written at the level of the class in Racket : a class of Kawa has only fields and
+   ;; methods , the types of the fields are written again in each method that uses them)
+   (type #() nc)
+   (type ℕ {nc[]} nbiter)
+   (type vector? z {z[]} z̃ {z̃[]} M ᐁ {ᐁ[]})
+   (type ℝ {z[][]} {z̃[][]} {ᐁ[][]})
+   (type matrix-vect? {M[]}) ; M[i][k j] calls matrix-vect-ref directly
    (display "Test des exemples :") (newline)
    {err <+ 0.0}
    (declare entree sortie_attendue ᐁ1)

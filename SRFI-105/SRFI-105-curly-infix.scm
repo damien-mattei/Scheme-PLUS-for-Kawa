@@ -29,10 +29,13 @@
 	(only (Scheme+ parser-declarations) verify-if-declaration-for-parser-then-store-it)
 	(only (Scheme+ care-of-quotes) infix-top-level-only)
 	(only (Scheme+ superscript) superscript-only?)
-	(Scheme+ type))
+	(Scheme+ type)
+	(only (srfi 69) make-hash-table hash-table-ref/default hash-table-set!)) ; the names read between bars
 
   (export
 	curly-infix-read
+	bar-symbol-written-with-bars?
+	note-bar-name! kawa-identifier read-kawa-string-literal kawa-sharp-bang-object ; for the reader of SRFI 110 (kernel.scm)
 	read-was-a-datum-comment?
 	care-of-quote
 	srfi-strict
@@ -147,6 +150,49 @@
 ;; the identifier). Except the operators of Scheme+ =: and +: : symbols (names of macros , in the lists of operators :
 ;; written |=:| and |+:| in the sources of Scheme+ for Kawa , and by the writer of the converter). An identifier with a
 ;; colon only at its beginning (:= , :+) is a symbol.
+;; Kawa : a symbol written between bars (|exn:fail?| , |a b|) is read as the symbol of the characters between the bars ;
+;; its name is noted , so that the writer of the converter writes it again between bars : Kawa reads a:b as an access
+;; to a member , |a:b| as a symbol. A name also read without bars (a:b) is written as it is.
+(define bar-names (make-hash-table))
+(define plain-names (make-hash-table))
+(define (bar-symbol-written-with-bars? sym)
+  (let ((name (symbol->string sym)))
+    (and (hash-table-ref/default bar-names name #f)
+	 (not (hash-table-ref/default plain-names name #f)))))
+;; the characters after the bar that opens a symbol , until the bar that closes it (\| , \\ are escapes). But || is the
+;; symbol of the two characters || (the operator or of Scheme+) , as the reader of SRFI 105 for Racket reads it : then
+;; the token is read as before (|| and the characters until a delimiter).
+(define (read-bar-symbol port read-rest)
+  (read-char port) ; the |
+  (if (and (char? (peek-char port)) (char=? (peek-char port) #\|))
+      (begin (read-char port) (read-rest "||"))
+      (read-bar-symbol-name port)))
+(define (read-bar-symbol-name port)
+  (let loop ((acc '()))
+    (let ((c (read-char port)))
+      (cond ((eof-object? c) (error "curly-infix-read : end of file in a symbol between bars"))
+	    ((char=? c #\|)
+	     (let ((name (list->string (reverse acc))))
+	       (hash-table-set! bar-names name #t)
+	       (string->symbol name)))
+	    ((char=? c #\\) (let ((c2 (read-char port))) (loop (cons c2 acc))))
+	    (else (loop (cons c acc)))))))
+
+;; for the reader of SRFI 110 (SRFI-110/kernel.scm) : the same rules of Kawa
+(define (note-bar-name! name) (hash-table-set! bar-names name #t))
+;; an identifier read as this reader does : a keyword of Kawa when it ends with a colon (not =: nor +:) , a symbol noted
+;; as written without bars
+(define (kawa-identifier str)
+  (let ((obj (identifier->object str)))
+    (when (symbol? obj) (hash-table-set! plain-names (symbol->string obj) #t))
+    obj))
+;; a literal string : read-string-literal (below) , for the reader of SRFI 110
+(define (read-kawa-string-literal port) (read-string-literal port))
+;; #!optional , #!rest , #!key , #!eof , #!void , #!null , #!default : the objects of Kawa ; #f for another name
+(define (kawa-sharp-bang-object name)
+  (and (member name '("optional" "rest" "key" "eof" "void" "null" "default"))
+       (read (open-input-string (string-append "#!" name)))))
+
 (define (identifier->object str)
   (if (and (> (string-length str) 1)
 	   (char=? (string-ref str (- (string-length str) 1)) #\:)
@@ -1123,11 +1169,23 @@
 	;;  (read-number-or-identifier-starting-with-digits port #;'()))
 	   
 	
+	((char=? c #\|) ; Kawa : a symbol between bars , |exn:fail?| ; || is the symbol || (the or of Scheme+)
+	 (read-bar-symbol port
+			  (lambda (start)
+			    (let ((obj (identifier->object
+					(fold-case-maybe port
+							 (list->string
+							  (append (string->list start) (read-until-delim port neoteric-delimiters)))))))
+			      (when (symbol? obj) (hash-table-set! plain-names (symbol->string obj) #t))
+			      obj))))
+
         (#t ; Nothing else.  Must be a symbol start.
-         (identifier->object ; Kawa : a keyword when it ends with a colon
-	  (fold-case-maybe port
-			   (list->string
-			    (read-until-delim port neoteric-delimiters))))))))
+         (let ((obj (identifier->object ; Kawa : a keyword when it ends with a colon
+		     (fold-case-maybe port
+				      (list->string
+				       (read-until-delim port neoteric-delimiters))))))
+	   (when (symbol? obj) (hash-table-set! plain-names (symbol->string obj) #t)) ; a:b written as it is
+	   obj)))))
 
 
 

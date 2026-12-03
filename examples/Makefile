@@ -3,8 +3,8 @@
 
 # make : converts the Scheme+ files of this directory (*+.scm) in output_files_directory/ , then compiles them in
 #        classes_files_directory/ (the libraries (matrix+) and (matrix-by-vectors) , and the programs)
-# make retro , make retro-v3 , make sssdyna : runs a program (retro and retro-v3 : NOT and XOR about 3 min , SINE more
-#        than one hour , without the type annotation)
+# make retro , make retro-v3 , make sssdyna , make sweet : runs a program (with the type annotation of their sources , estimated :
+#        retro 1 min 14 s , retro-v3 1 min 12 s , measured)
 # The back propagation in two versions : retro (v2 , translated from Scheme+ for Guile , library (matrix+) , a record)
 # and retro-v3 (translated from Scheme+ for Racket , library (matrix-by-vectors) , a class of Kawa , random with a seed)
 # The libraries of Scheme+ for Kawa must be compiled first (kawa -C) in the directory SCHEME_PLUS_FOR_KAWA :
@@ -17,8 +17,9 @@ SCHEME=kawa
 # the directory of Scheme+ for Kawa , with its libraries compiled
 SCHEME_PLUS_FOR_KAWA=..
 
-# the converter of Scheme+ for Kawa
+# the converters of Scheme+ for Kawa : the files *-sweet+.scm are written in sweet-expressions (SRFI 110)
 PARSER:=$(SCHEME_PLUS_FOR_KAWA)/curly-infix2prefix4kawa.scm
+SWEET_PARSER:=$(SCHEME_PLUS_FOR_KAWA)/sweet-infix2prefix4kawa.scm
 
 # --kawa : the square brackets alone ([1 2 3]) have the meaning of Kawa in the whole file , else they are parentheses
 PARSER_OPTIONS=
@@ -43,7 +44,8 @@ LIBRARIES=$(CLASSES_DIRECTORY)/matrix+.class $(CLASSES_DIRECTORY)/matrix-by-vect
 CLASSES=$(LIBRARIES) \
 	$(CLASSES_DIRECTORY)/exo_retropropagationNhidden_layers_matrix_v2_by_vectors4kawa+.class \
 	$(CLASSES_DIRECTORY)/exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+.class \
-	$(CLASSES_DIRECTORY)/SssDyna+.class
+	$(CLASSES_DIRECTORY)/SssDyna+.class \
+	$(CLASSES_DIRECTORY)/example-sweet+.class
 
 all: $(OBJECT) $(CLASSES)
 
@@ -52,6 +54,10 @@ $(MODULE_DIRECTORY) $(CLASSES_DIRECTORY):
 
 # an empty file after an error would stop the next calls of make
 .DELETE_ON_ERROR:
+
+$(MODULE_DIRECTORY)/%-sweet+.scm: %-sweet+.scm | $(MODULE_DIRECTORY)
+	@echo CONVERTING $< :
+	$(SCHEME) $(SWEET_PARSER) $(PARSER_OPTIONS) $< > $@
 
 $(MODULE_DIRECTORY)/%+.scm: %+.scm | $(MODULE_DIRECTORY)
 	@echo CONVERTING $< :
@@ -76,10 +82,13 @@ retro: all
 retro-v3: all
 	$(SCHEME) exo_retropropagationNhidden_layers_matrix_v3_by_vectors4kawa+
 
+sweet: all
+	$(SCHEME) example-sweet+
+
 sssdyna: all
 	$(SCHEME) SssDyna+
 
 clean:
 	rm -rf $(MODULE_DIRECTORY) $(CLASSES_DIRECTORY)
 
-.PHONY: all retro retro-v3 sssdyna clean
+.PHONY: all retro retro-v3 sweet sssdyna clean

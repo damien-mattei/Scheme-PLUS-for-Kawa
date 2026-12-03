@@ -61,7 +61,8 @@
 
        (with-syntax ((parsed-args  ;;#'(cond (#t 3))))
 	      
-		      (call-parse-if-args-syntax (syntax->list #'(tst ...)))))
+		      ;; Kawa : the identifiers of the expansion made here , resolved in a compiled library too
+		      (call-parse-if-args-syntax (syntax->list #'(tst ...)) #'cond #'not #'else #'let)))
 
 		    ;;(display "if : parsed-args=") (display #'parsed-args) (newline)
        		    #'parsed-args)))))

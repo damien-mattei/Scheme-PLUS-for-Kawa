@@ -55,7 +55,7 @@
 	  regexp regexp-match
 	  port-next-location raise-read-error raise-read-eof-error open-output-nowhere
 	  foldl for/fold list* andmap ormap bytes?
-	  rec λ define-syntax-rule quote-syntax substring
+	  rec λ define-syntax-rule quote-syntax substring double->flonum long->integer
 	  fl+ fl- fl* fl/ fl< fl> fl<= fl>= fl= flabs flsqrt flexp fllog flsin flcos fltan flatan flexpt flmin flmax
 	  flfloor flceiling flround fltruncate
 	  flonum? ->fl fx->fl
@@ -258,6 +258,14 @@
   (define (flonum? x) (and (real? x) (inexact? x)))
   (define (->fl x) (exact->inexact x))
   (define (fx->fl x) (exact->inexact x))
+
+  ;; the boxes of the type annotation (SRFI-105/kawa-types.scm) : a primitive double or long of the typed code made a
+  ;; number of Kawa (gnu.math.DFloNum , gnu.math.IntNum) where a value of Scheme is needed. A java.lang.Double is not
+  ;; equal? to the flonums of Kawa , a java.lang.Long not always an exact integer for its procedures. The result is
+  ;; declared Object : with the static type DFloNum , Kawa would compile the generic arithmetic that follows on
+  ;; primitive doubles , and make java.lang.Double again.
+  (define (double->flonum d ::double) ::java.lang.Object (gnu.math.DFloNum:make d))
+  (define (long->integer l ::long) ::java.lang.Object (gnu.math.IntNum:make l))
 
   (define-alias fx+ +)
   (define-alias fx- -)
