@@ -24,11 +24,11 @@
     <p><br>
     </p>
     <p><b>Documentation:</b> the API of Scheme+ for Kawa is almost identical to the one of Scheme+ for Racket , see the
-    <a href="https://docs.racket-lang.org/Scheme-PLUS-for-Racket/index.html" target="_blank">documentation of Scheme+ for Racket</a>.
+    <a href="https://damien-mattei.github.io/Scheme-PLUS-for-Racket/Scheme-PLUS-for-Racket.html" target="_blank">documentation of Scheme+ for Racket</a>.
     The differences are listed below (mainly : &lt;- and := only assign , a variable is defined with &lt;+ , the programs
     are converted by a parser before Kawa runs or compiles them , and the libraries of Scheme+ must be compiled).</p>
 
-    <h2><u>Changes of version 20.6:</u></h2>
+<h2><u>Changes of version 20.6:</u></h2>
 <p>Scheme+ for Kawa is updated to the level of <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Guile" target="_blank">Scheme+ for Guile</a>
 version 20.6 , itself at the level of <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket" target="_blank">Scheme+ for Racket</a>
 (the version number is now the one of Guile and Racket) : the libraries of Scheme+ and the parser are translated from
@@ -146,6 +146,7 @@ is converted by the parser sweet-infix2prefix4kawa.scm , with the same options (
 CLASSPATH=&lt;directory of Scheme+ for Kawa&gt; kawa &lt;directory of Scheme+ for Kawa&gt;/sweet-infix2prefix4kawa.scm program-sweet+.scm &gt; program.scm
 </pre>
 <p>Example (examples/example-sweet+.scm) :</p>
+
 <pre>
 import (Scheme+)
 
@@ -254,7 +255,7 @@ again in each method : a class of Kawa has only fields and methods , and the ann
 square brackets , + and · of the matrices and vectors.</li>
 </ul>
 
-    <h2><u>Previous versions:</u></h2>
+<h2><u>Previous versions:</u></h2>
   <b>Changes of version 9.8:</b> Parser accept nested commented expression with #;<br>
   <br>
   <b>Changes of version 9.7:</b> now Scheme+ can be compiled in java/jakarta classes. Support for Jakarta.
