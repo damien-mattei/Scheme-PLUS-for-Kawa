@@ -139,7 +139,7 @@ trapezoids               674       698      693            117      117
 
 <h3>Sweet-expressions (SRFI 110)</h3>
 <p>A program can be written with the indentation instead of the parenthesis , as with
-<a href="https://github.com/damien-mattei/SRFI-110-for-Racket" target="_blank">SRFI 110 for Racket</a> (its reader is
+<a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket/tree/main/SRFI-110" target="_blank">SRFI 110 for Racket</a> (its reader is
 translated for Kawa : SRFI-110/kernel.scm) , with the curly infix and all of Scheme+ , the type annotation included. It
 is converted by the parser sweet-infix2prefix4kawa.scm , with the same options (--kawa , --verbose , --help) :</p>
 <pre>
