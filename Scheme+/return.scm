@@ -10,7 +10,9 @@
 
   (export
 	return
-	return-rec)
+	return-rec
+	current-return ; the continuations of the innermost def or lambda+ being called (used by def , def-function , lambda+)
+	current-return-rec)
 
 	
 
@@ -20,24 +22,32 @@
 #;(define err-string "can only be used inside def") ; def+ and lambda-x are deprecated
 (define err-string "can only be used inside def or lambda+")
 
-;; Kawa has no syntax parameters : return and return-rec are plain macros that give an error when they are called out of
-;; def and lambda+ ; def and lambda+ bind them with datum->syntax on their body (a local return shadows these ones)
-	
+;; Kawa has no syntax parameters (Racket and Guile make return and return-rec with them). def and lambda+ bind return and
+;; return-rec with datum->syntax on their body : a return written in the body shadows these ones. But a return written in
+;; the template of another macro used in the body is this global one : so def and lambda+ also put their continuation in
+;; the parameters current-return and current-return-rec , and the global return calls it , as the syntax parameter of
+;; Racket and Guile would do (the same results on the cases of def , nested def and macros). Out of def and lambda+ the
+;; parameter is #f : an error , when the return is called.
+
+;; early constants : the procedures of Scheme+ run at expansion time (parse-square-brackets ...) use def with return ,
+;; and Kawa does not initialize the variables of a library at compile time
+(define-early-constant current-return (make-parameter #f))
+(define-early-constant current-return-rec (make-parameter #f))
+
 (define-syntax return-rec
-  ;;(lambda (stx)
   (syntax-rules ()
-     ((_ . _)
-      #;(raise-syntax-error 'return-rec "can only be used inside def,def+,rec+")
-      (raise-syntax-error 'return-rec "can only be used inside def"))) ; def+ and rec+ are deprecated
-  )
+     ((_ v ...)
+      (let ((k (current-return-rec)))
+	(if k
+	    (k v ...)
+	    (error "return-rec: can only be used inside def")))))) ; def+ and rec+ are deprecated
 
 (define-syntax return
-  ;;(lambda (stx)
   (syntax-rules ()
-     ((_ . _)
-    #;(raise-syntax-error 'return "can only be used inside def,def+,lambda+")
-    #;(raise-syntax-error 'return "can only be used inside def") ; def+ and lambda-x are deprecated
-    (raise-syntax-error 'return "can only be used inside def or lambda+")))
-  )
+     ((_ v ...)
+      (let ((k (current-return)))
+	(if k
+	    (k v ...)
+	    (error (string-append "return: " err-string)))))))
 
 ) ; end library

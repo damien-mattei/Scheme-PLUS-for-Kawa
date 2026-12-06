@@ -112,15 +112,20 @@
 
 		(lambda (return-rec-id) ; return-rec escapes from the first call
 
-		  (apply (letrec ((<name> (lambda <formals>
+		  ;; the continuations also in the parameters : the return and return-rec written in the templates of other
+		  ;; macros (see return.scm)
+		  (parameterize ((current-return-rec return-rec-id))
 
-					    (call/cc
+		    (apply (letrec ((<name> (lambda <formals>
 
-					     (lambda (return-id) ; return escapes from the current call
-					       <body> <body>* ...)))))
-			   <name>)
+					      (call/cc
 
-			 (formals->list <formals>)))))))
+					       (lambda (return-id) ; return escapes from the current call
+						 (parameterize ((current-return return-id))
+						   <body> <body>* ...))))))
+			     <name>)
+
+			   (formals->list <formals>))))))))
 
 
 	;; single definition without a value assigned

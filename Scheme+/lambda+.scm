@@ -56,9 +56,12 @@
 		 #'(lambda <formals>
 		     (call/cc
 		      (lambda (return-id)
-			<body>
-			<body>*
-			...))))))))
+			;; the continuation also in the parameter : the return written in the template of another macro
+			;; (see return.scm)
+			(parameterize ((current-return return-id))
+			  <body>
+			  <body>*
+			  ...)))))))))
 
 	
 

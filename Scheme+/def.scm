@@ -124,7 +124,10 @@
 	   #'(define (<name> . <formals>)
 	       (call/cc
 		(lambda (return-id)
-		  <body> <body>* ...)))))
+		  ;; the continuation also in the parameter : the return written in the template of another macro (see
+		  ;; return.scm)
+		  (parameterize ((current-return return-id))
+		    <body> <body>* ...))))))
 
 	;; function definition, with fixed, variadic or only rest arguments , with return-rec in its body
 	;; (def (foo a b . L) (when #t (return (list a b L))))
@@ -142,15 +145,20 @@
 
 		(lambda (return-rec-id) ; return-rec escapes from the first call
 
-		  (apply (letrec ((<name> (lambda <formals>
+		  ;; the continuations also in the parameters : the return and return-rec written in the templates of other
+		  ;; macros (see return.scm)
+		  (parameterize ((current-return-rec return-rec-id))
 
-					    (call/cc
+		    (apply (letrec ((<name> (lambda <formals>
 
-					     (lambda (return-id) ; return escapes from the current call
-					       <body> <body>* ...)))))
-			   <name>)
+					      (call/cc
 
-			 (formals->list <formals>)))))))
+					       (lambda (return-id) ; return escapes from the current call
+						 (parameterize ((current-return return-id))
+						   <body> <body>* ...))))))
+			     <name>)
+
+			   (formals->list <formals>))))))))
 
 
 	;; single definition without a value assigned
