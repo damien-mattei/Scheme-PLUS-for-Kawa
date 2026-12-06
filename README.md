@@ -19,7 +19,7 @@
     <p style="text-align: center;"><br>
     </p>
     <h1 style="text-align: center;"><b><span style="color: #000099;">Scheme+</span></b><b><span
-          style="color: #999999;"> <font size="+2">version 21.0 for Kawa Scheme<br>
+          style="color: #999999;"> <font size="+2">version 21.1 for Kawa Scheme<br>
           </font></span></b></h1>
     <p><br>
     </p>
@@ -27,6 +27,12 @@
     <a href="https://damien-mattei.github.io/Scheme-PLUS-for-Racket/Scheme-PLUS-for-Racket.html" target="_blank">documentation of Scheme+ for Racket</a>.
     The differences are listed below (mainly : &lt;- and := only assign , a variable is defined with &lt;+ , the programs
     are converted by a parser before Kawa runs or compiles them , and the libraries of Scheme+ must be compiled).</p>
+
+<h2><u>Changes of version 21.1:</u></h2>
+<p>A return written in the template of another macro used in the body of def or lambda+ now returns from it , as in
+Racket and Guile : it was ignored silently. Kawa has no syntax parameters : def , def-function and lambda+ keep their
+local binding of return and also put their continuation in the parameters current-return and current-return-rec
+(Scheme+/return.scm) , that the global return and return-rec call ; out of def and lambda+ they raise an error.</p>
 
 <h2><u>Changes of version 21.0:</u></h2>
 <p>Scheme+ for Kawa is updated to the level of <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Guile" target="_blank">Scheme+ for Guile</a>

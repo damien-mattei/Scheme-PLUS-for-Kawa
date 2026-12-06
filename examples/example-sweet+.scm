@@ -12,7 +12,7 @@
 ;  - ! at the beginning of a line is an indentation character : the factorial is written {n !} or (! n) ;
 ;  - in Kawa (as in Guile) <- and := only assign : a variable is defined with <+ (or define).
 ;
-; how to run it (Scheme+ for Kawa 21.0) , in the directory examples/ of Scheme+ for Kawa , the libraries of Scheme+
+; how to run it (Scheme+ for Kawa 21.1) , in the directory examples/ of Scheme+ for Kawa , the libraries of Scheme+
 ; compiled (make in the directory of Scheme+ for Kawa) :
 ;   make
 ;     converts the Scheme+ files of the directory : the files *-sweet+.scm with sweet-infix2prefix4kawa.scm , the other

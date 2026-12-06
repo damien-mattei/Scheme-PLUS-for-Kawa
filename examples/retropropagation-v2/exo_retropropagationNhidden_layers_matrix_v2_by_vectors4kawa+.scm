@@ -10,7 +10,7 @@
 ; use MacVim to show ALL the characters of this file (not Emacs, not Aquamacs)
 ; jeu de couleurs: Torte ou Koehler
 
-; how to run it (Scheme+ for Kawa 21.0) , in the directory examples/retropropagation-v2/ of Scheme+ for Kawa , the
+; how to run it (Scheme+ for Kawa 21.1) , in the directory examples/retropropagation-v2/ of Scheme+ for Kawa , the
 ; libraries of Scheme+ compiled (make in the directory of Scheme+ for Kawa) :
 ;   make
 ;     converts this program and the library (matrix+) of matrix+.scm in output_files_directory/ , compiles the
