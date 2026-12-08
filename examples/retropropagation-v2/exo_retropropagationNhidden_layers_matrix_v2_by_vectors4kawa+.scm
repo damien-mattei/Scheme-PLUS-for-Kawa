@@ -58,11 +58,19 @@ ANNOTATION-ON
 (overload-square-brackets (ℝ) matrix-ref matrix-set!  (matrix? number? number?))
 (overload-square-brackets (vector?) matrix-line-ref matrix-line-set! (matrix? number?))
 
-;; random of Guile : (random 2.0) is a real in [0 , 2.0[ , (random n) an integer in [0 , n[ (Kawa has no random)
-(define (random n)
-  (if (exact-integer? n)
-      (exact (floor (* n (java.lang.Math:random))))
-      (* n (java.lang.Math:random))))
+;; random of Guile : (random n) an integer in [0 , n[ , (random 2.0) a real in [0 , 2.0[ ; Kawa has no random : two
+;; procedures with java.lang.Math:random , overloaded by the type of the argument (the annotation chooses the procedure
+;; when it knows the type of the argument , else the type is tested at run time)
+(define (random-integer n)
+  (type ℕ n)
+  (exact (floor {n * java.lang.Math:random()})))
+
+(define (random-real x)
+  (type ℝ x)
+  {x * java.lang.Math:random()})
+
+(overload-procedure random (ℕ) random-integer (ℕ))
+(overload-procedure random (ℝ) random-real (ℝ))
 
 (define (uniform-dummy dummy1 dummy2) {-1.0 + (random 2.0)})
 
