@@ -45,7 +45,7 @@
 	(SRFI-105 kawa-writer)) ; the writer of the converted code , the big stack (shared with sweet-infix2prefix4kawa.scm)
 
 (define version "17.3") ; the version of SRFI 105 for Racket that this parser follows
-(define scheme+-version "21.1")
+(define scheme+-version "21.1.1")
 
 (define stderr (current-error-port))
 (define stdout (current-output-port))

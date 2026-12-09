@@ -19,7 +19,7 @@
     <p style="text-align: center;"><br>
     </p>
     <h1 style="text-align: center;"><b><span style="color: #000099;">Scheme+</span></b><b><span
-          style="color: #999999;"> <font size="+2">version 21.1 for Kawa Scheme<br>
+          style="color: #999999;"> <font size="+2">version 21.1.1 for Kawa Scheme<br>
           </font></span></b></h1>
     <p><br>
     </p>
@@ -28,6 +28,15 @@
     The differences are listed below (mainly : &lt;- and := only assign , a variable is defined with &lt;+ , the programs
     are converted by a parser before Kawa runs or compiles them , and the libraries of Scheme+ must be compiled).</p>
     <p><b>Other versions:</b> Scheme+ for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket" target="_blank">Racket</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Guile" target="_blank">Guile</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chicken" target="_blank">CHICKEN</a> and for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chez" target="_blank">Chez Scheme</a>.</p>
+
+<h2><u>Changes of version 21.1.1:</u></h2>
+<p>The readers of SRFI 105 and SRFI 110 read the characters of a port in a fixed order (let* in process-char , the
+character read before the rest in read-until-delim of SRFI 105 , and in read-digits , read-symbol-elements and
+accumulate-ichar of SRFI 110) : the order of evaluation of the arguments of a call and of the inits of a let is not
+specified in Scheme ; the results are the same with Kawa. In the back propagation version 2 , random is written in
+Scheme+ and overloaded by the type of its argument (overload-procedure : random-integer for an integer , random-real for
+a real) : the type annotation chooses the procedure when it converts the program. The links to the other versions of
+Scheme+ (Racket , Guile , CHICKEN , Chez Scheme).</p>
 
 <h2><u>Changes of version 21.1:</u></h2>
 <p>A return written in the template of another macro used in the body of def or lambda+ now returns from it , as in
