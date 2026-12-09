@@ -203,7 +203,7 @@
     (display "Test des exemples :")
     (newline)
     (define err ::<double> 0.0)
-    (declare entree sortie_attendue ᐁ1)
+    (declare entree sortie_attendue ᐁ)
     (for-each-in (entree-sortie_attendue (vector->list Lexemples))
       (<- entree (car entree-sortie_attendue))
       (<- sortie_attendue (cdr entree-sortie_attendue))
@@ -213,10 +213,10 @@
         entree
         ($bracket-apply-vector-integer$ z (vector-length z) - 1)
         sortie_attendue)
-      (<- ᐁ1
+      (<- ᐁ
         (- ($bracket-apply-vector-natural$ sortie_attendue 0)
           ($bracket-apply-vector-natural$ ($bracket-apply-vector-integer$ z (vector-length z) - 1) 0)))
-      (<- err (orig-+ err (orig-* (as double ᐁ1) (as double ᐁ1)))))
+      (<- err (orig-+ err (orig-* (as double ᐁ) (as double ᐁ)))))
     (<- err (orig-* err 0.5))
     (display "Error on examples=")
     (display (double->flonum err))
