@@ -49,7 +49,11 @@
 	$bracket-apply-vector-natural$
 	$bracket-apply-vector-integer$
 	$bracket-apply-string-natural$
-	$bracket-apply-string-integer$)
+	$bracket-apply-string-integer$
+	java-array?
+	java-array-set-2!
+	java-array-set-3!
+	java-array-copy-into!)
 
 
   
@@ -61,6 +65,64 @@
 ;; SRFI 105 : Curly-infix-expressions in conjunction with specialized $bracket-apply$
 ;; of Scheme+R6RS allows a syntax like {Container[index]} with vectors
 ;; and arrays of any dimensions,size and shape and hash tables
+
+;; Kawa : the Java arrays (int[] , double[] , String[] , int[][] ...) : {a[i]} is (a i) , the access of Kawa ,
+;; {m[i j]} ((m i) j) on an array of arrays , {a[i] <- x} (set! (a i) x) ; no negative index (Java refuses them ,
+;; ArrayIndexOutOfBoundsException) ; the slices with positive indexes and no step give a copy : {a[:]} , {a[i :]} ,
+;; {a[: j]} , {a[i : j]} ; the assignment of a slice copies the elements of an other array , a vector or a string :
+;; {a[:] <- b} and {a[i :] <- b} all of b , {a[: j] <- b} and {a[i : j] <- b} the first j or j - i elements of b
+(define (java-array? x) ; typed calls of Java , resolved at compile time (invoke would search the method at each call)
+  (and (not (eq? x #!null))
+       (java.lang.Class:isArray (java.lang.Object:getClass x))))
+
+(define (java-array-length a)
+  (java.lang.reflect.Array:getLength a))
+
+(define (java-array-copy a i j)
+  (invoke-static java.util.Arrays 'copyOfRange a i j))
+
+(define (java-array-ref-2 a i j)
+  (cond ((and (eq? slice i) (eq? slice j)) (java-array-copy a 0 (java-array-length a))) ; a[: :]
+	((eq? slice i) (java-array-copy a 0 j)) ; a[: j]
+	((eq? slice j) (java-array-copy a i (java-array-length a))) ; a[i :]
+	(else ((a i) j)))) ; m[i j] , an array of arrays
+
+(define (java-array-ref-3 a i j k)
+  (cond ((and (eq? slice j) (not (eq? slice i)) (not (eq? slice k))) (java-array-copy a i k)) ; a[i : k]
+	((or (eq? slice i) (eq? slice j) (eq? slice k))
+	 (error "a slice of a Java array has positive indexes and no step : a[i : j] , a[i :] , a[: j] , a[:]"))
+	(else (((a i) j) k)))) ; m[i j k] , an array of arrays of arrays
+
+;; copies count elements of src (a Java array , a vector , a string) into the Java array a from the index start :
+;; System.arraycopy for two arrays of the same type , else element by element (the conversion of Kawa , as set!)
+(define (java-array-copy-into! a start src count)
+  (if (and (java-array? src)
+	   (eq? (java.lang.Object:getClass src) (java.lang.Object:getClass a)))
+      (java.lang.System:arraycopy src 0 a start count)
+      (let loop ((k 0))
+	(when (< k count)
+	  (set! (a (+ start k)) (src k))
+	  (loop (+ k 1))))))
+
+(define (sequence-length x)
+  (cond ((java-array? x) (java-array-length x))
+	((vector? x) (vector-length x))
+	((string? x) (string-length x))
+	(else (error "the assignment of a slice of a Java array needs an array , a vector or a string :" x))))
+
+(define (java-array-set-2! a i j x)
+  (cond ((and (eq? slice i) (eq? slice j)) (java-array-copy-into! a 0 x (sequence-length x))) ; a[: :]
+	((eq? slice i) (java-array-copy-into! a 0 x j)) ; a[: j]
+	((eq? slice j) (java-array-copy-into! a i x (sequence-length x))) ; a[i :]
+	(else (let ((row (a i))) ; m[i j] , an array of arrays
+		(set! (row j) x)))))
+
+(define (java-array-set-3! a i j k x)
+  (cond ((and (eq? slice j) (not (eq? slice i)) (not (eq? slice k))) (java-array-copy-into! a i x (- k i))) ; a[i : k]
+	((or (eq? slice i) (eq? slice j) (eq? slice k))
+	 (error "a slice of a Java array has positive indexes and no step : a[i : j] , a[i :] , a[: j] , a[:]"))
+	(else (let ((row ((a i) j))) ; m[i j k]
+		(set! (row k) x)))))
 
 ;; USELESS must be passed directly by the syntax transformer
 #;(define oper-equiv-symbol-syntax (list (cons '* #'orig-*)
@@ -338,6 +400,11 @@
 	 ;;(display "apply-square-brackets.* : array case : quoted container-eval = ") (display (quote container-eval)) (newline)
 	 ;;(display "apply-square-brackets.* : array case : container-eval = ") (display container-eval) (newline)
 	 (array-ref container-eval index-eval)) ;; return the element of the array
+
+	((java-array? container-eval) ;; Kawa : a Java array
+	 (if (eq? slice index-eval) ;; T[:]
+	     (java-array-copy container-eval 0 (java-array-length container-eval))
+	     (container-eval index-eval)))
 	
 	(else
 	 (begin-def
@@ -418,6 +485,9 @@
 	;; note : i do not use negative indexes or slices for array because they could be not starting at zero
 
 	((hash-table? container-eval) (error "hash table used with [ ] and more than 1 argument")) 
+
+	((java-array? container-eval) ;; Kawa : a Java array
+	 (java-array-ref-2 container-eval index1-or-keyword-eval index2-or-keyword-eval))
 
 	;; 	> matrix-vect?
 	;; #<procedure:matrix-vect?>
@@ -600,7 +670,9 @@
 	((hash-table? container-eval) (error "hash table used with [ ] and more than 1 argument"))
 
 	#;((flomat? container-eval) (error "apply-square-brackets.* :  flomat used with 3 arguments"))
-			
+
+	((java-array? container-eval) ;; Kawa : a Java array
+	 (java-array-ref-3 container-eval index1-or-keyword-eval index2-or-keyword-eval index3-or-keyword-or-step-eval))
 	
 	(else ;; T[i1 i2 i3] ,  3 dimension array
 	 (array-ref container-eval index1-or-keyword-eval index2-or-keyword-eval index3-or-keyword-or-step-eval)))) ;; return the element of the array

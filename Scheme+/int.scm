@@ -9,15 +9,16 @@
 	(Scheme+ kawa-compat))
 
   (export
-	int)
+	integer-part)
 
 
   
 
 
-;; (int -3.7)
-;; -3
-(define (int x)
+;; the integer part of x , an exact integer (the procedure int of Scheme+ for Racket) : named integer-part in Kawa ,
+;; because int is the type int of Java (::int , (as int x) , int[]) , that a procedure named int would hide
+;; (integer-part 3.7) is 3 ; (integer-part -3.7) is -3 ; (integer-part 1e20) is 100000000000000000000
+(define (integer-part x)
   (inexact->exact (truncate x)))
 
 ) ; end library

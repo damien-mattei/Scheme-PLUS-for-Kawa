@@ -2150,6 +2150,33 @@
   ; Otherwise, just return the prefix and do not consume that next char.
   ; This recurses, to handle formats like f(x)(y).
   (: neoteric-process-tail (input-port * -> *))
+;; Kawa : ::int or x::int (a type written right after :: , that the reader of Kawa splits)
+  (define (type-after-colons? sym)
+    (let* ((str (symbol->string sym))
+	   (n (string-length str)))
+      (let loop ((i 0))
+	(cond ((>= (+ i 2) n) #f)
+	      ((and (char=? (string-ref str i) #\:)
+		    (char=? (string-ref str (+ i 1)) #\:))
+	       #t)
+	      (else (loop (+ i 1)))))))
+
+;; Kawa : ":b:c" -> (b c) , each name starting with a letter , _ , $ or < ; else #f
+  (define (member-names token)
+    (let loop ((parts (split-on-colons (substring token 1 (string-length token)))) (acc '()))
+      (cond ((null? parts) (and (pair? acc) (reverse acc)))
+	    ((and (> (string-length (car parts)) 0)
+		  (let ((c0 (string-ref (car parts) 0)))
+		    (or (char-alphabetic? c0) (memv c0 '(#\_ #\$ #\<)))))
+	     (loop (cdr parts) (cons (string->symbol (car parts)) acc)))
+	    (else #f))))
+
+  (define (split-on-colons str)
+    (let loop ((i 0) (start 0) (acc '()))
+      (cond ((= i (string-length str)) (reverse (cons (substring str start i) acc)))
+	    ((char=? (string-ref str i) #\:) (loop (+ i 1) (+ i 1) (cons (substring str start i) acc)))
+	    (else (loop (+ i 1) start acc)))))
+
   (define (neoteric-process-tail port prefix)
       (let* (#;(pos (get-sourceinfo port))
 	     (pos #f) ; here the port is after the prefix : neoteric-read-real gives the location of the whole form
@@ -2163,10 +2190,28 @@
                   (my-read-delimited-list neoteric-read-nocomment #\) port)))))
           ((char=? c #\[ )  ; Implement f[x]
             (my-read-char port)
-            (neoteric-process-tail port (attach-sourceinfo pos
-              (cons (attach-sourceinfo pos 'bracket-apply)
-                (cons prefix
-                  (my-read-delimited-list neoteric-read-nocomment #\] port))))))
+	    (let ((elements (my-read-delimited-list neoteric-read-nocomment #\] port)))
+	      (neoteric-process-tail port (attach-sourceinfo pos
+		(if (and (get-kawa-mode) (null? elements))
+		    ;; Kawa : in KAWA-MODE an empty x[] is the Java array type , as the reader of Kawa : ($bracket-apply$ x)
+		    (begin
+		      (when (and (symbol? prefix) (type-after-colons? prefix))
+			(read-error "Kawa : write a type after :: with a space before it : :: int[] (not ::int[])"))
+		      (list '$bracket-apply$ prefix))
+		    (cons (attach-sourceinfo pos 'bracket-apply)
+			  (cons prefix elements)))))))
+	  ;; Kawa : the access to a member after an expression , (point):x , g(a):b:c : ($lookup$ datum (quasiquote x)) ,
+	  ;; as the reader of Kawa (a symbol or a number would have read the colon)
+	  ((and (char=? c #\:) (not (symbol? prefix)) (not (number? prefix)))
+	   (let* ((token (list->string (read-until-delim port neoteric-delimiters)))
+		  (names (member-names token)))
+	     (unless names
+	       (read-error "Kawa : a name must follow the colon of an access to a member : (point):x"))
+	     (neoteric-process-tail port
+				    (let loop ((d prefix) (names names))
+				      (if (null? names)
+					  d
+					  (loop (list '$lookup$ d (list 'quasiquote (car names))) (cdr names)))))))
           ((char=? c #\{ )  ; Implement f{x}
             (my-read-char port)
             (neoteric-process-tail port (attach-sourceinfo pos

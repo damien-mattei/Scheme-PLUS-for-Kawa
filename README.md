@@ -19,7 +19,7 @@
     <p style="text-align: center;"><br>
     </p>
     <h1 style="text-align: center;"><b><span style="color: #000099;">Scheme+</span></b><b><span
-          style="color: #999999;"> <font size="+2">version 22.0 for Kawa Scheme<br>
+          style="color: #999999;"> <font size="+2">version 22.1 for Kawa Scheme<br>
           </font></span></b></h1>
     <p><br>
     </p>
@@ -28,6 +28,27 @@
     The differences are listed below (mainly : &lt;- and := only assign , a variable is defined with &lt;+ , the programs
     are converted by a parser before Kawa runs or compiles them , and the libraries of Scheme+ must be compiled).</p>
     <p><b>Other versions:</b> Scheme+ for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket" target="_blank">Racket</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Guile" target="_blank">Guile</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chicken" target="_blank">CHICKEN</a> and for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chez" target="_blank">Chez Scheme</a>.</p>
+
+<h2><u>Changes of version 22.1:</u></h2>
+<p><b>The procedure int of Scheme+ is named integer-part in Kawa</b> (the integer part , an exact integer :
+<code>(integer-part 3.7)</code> is 3 , <code>(integer-part -3.7)</code> is -3) : exported under the name int , it hid the
+type int of Java in a program that imports (Scheme+) : <code>::int</code> was refused at compile time and
+<code>(as int 3)</code> failed at the execution. <code>int</code> is again the type of Java , as without Scheme+ ; a
+program that called <code>(int x)</code> must call <code>(integer-part x)</code>. Only Kawa changes : the other
+versions of Scheme+ keep int. The test <code>tests/test-int-type+.scm</code> (15 checks).</p>
+<p><b>The Java array types and the generic types in the mode of Kawa</b> (KAWA-MODE-ON or --kawa) : a
+<code>[ ... ]</code> written right after a datum is read as the reader of Kawa does ,
+<code>($bracket-apply$ datum ...)</code> : <code>int[]</code> , <code>String[]</code> , <code>int[][]</code> ,
+<code>java.util.List[String]</code> , <code>::int[]</code>. Before , the reader of Scheme+ cut <code>int[]</code> in two.</p>
+<p><b>The access of Scheme+ on the Java arrays</b> : <code>{a[i]}</code> , <code>{a[i] &lt;- x}</code> ,
+<code>{m[i j]}</code> , the slices <code>{a[i : j]}</code> and their assignment , as on the vectors but without
+negative index nor step (Java has none). The tests <code>tests/test-kawa-arrays+.scm</code> (33 checks) and
+<code>tests/test-kawa-arrays-sweet+.scm</code> (13 checks) , run as scripts and compiled.</p>
+<p><b>The access to a member after an expression</b> , as the reader of Kawa : <code>(point):x</code> is read
+<code>($lookup$ (point) (quasiquote x))</code> , in every mode and in both syntaxes (curly infix and sweet-expressions) ,
+also in an infix expression (<code>{(point):x + 1}</code>) and repeated (<code>(f a):b:c</code>) ; a method is called
+by <code>((point):toString)</code>. Before , the reader of Scheme+ read <code>(point):x</code> as two data ,
+<code>(point)</code> and the symbol <code>:x</code>. The test <code>tests/test-kawa-member+.scm</code> (11 checks).</p>
 
 <h2><u>Changes of version 22.0:</u></h2>
 <p>The new declaration <code>(declare-literal op ...)</code> tells the parser of Scheme+ to leave <code>op</code> as it
@@ -108,6 +129,20 @@ Write the slices with spaces around the colon : <code>a:b</code> is an access to
 <li>The pragmas <b>KAWA-MODE-ON</b> and <b>KAWA-MODE-OFF</b> do it by region : written alone in a list , they act on the
 next elements of the list and everything in them , until the end of the list or the opposite pragma ; written at the top
 level of the file , on the rest of the file. The default is KAWA-MODE-OFF (KAWA-MODE-ON with --kawa).</li>
+<li><b>The Java array types and the generic types need the mode of Kawa</b> : there , a <code>[ ... ]</code> written
+right after a datum (no space) is read as the reader of Kawa does , <code>($bracket-apply$ datum ...)</code> :
+<code>(int[] 1 2 3)</code> , <code>(define a ::int[] ...)</code> , <code>String[]</code> , <code>int[][]</code> ,
+<code>java.util.List[String]</code>. Inside <code>{ }</code> only an empty <code>x[]</code> is a type ,
+<code>{v[i]}</code> stays the access of Scheme+. Outside the mode of Kawa , <code>int[]</code> is read
+<code>int ()</code>.</li>
+<li><b>The access of Scheme+ on the Java arrays</b> (of any type , in every mode) : <code>{a[i]}</code> ,
+<code>{a[i] &lt;- x}</code> , <code>{m[i j]}</code> on an array of arrays , the slices <code>{a[i : j]}</code> ,
+<code>{a[i :]}</code> , <code>{a[: j]}</code> , <code>{a[:]}</code> (a copy) and their assignment
+(<code>{a[i : j] &lt;- b}</code> copies the first j - i elements of b , an array , a vector or a string). No negative
+index and no step : Java has none (<code>{a[-1]}</code> gives the error of Java). When Kawa knows the type of the
+array (<code>::int[]</code> , or <code>(define a (int[] 1 2 3))</code>) it shows warnings at compile time on these
+accesses (« type int[] is incompatible with required type gnu.lists.GVector » , at lines of the libraries of Scheme+
+that the program does not use) : the results are right , the warnings can be ignored.</li>
 </ul>
 <pre>
 (define (f)
@@ -191,7 +226,10 @@ the reading from the next datum : <code>#!curly-infix</code> reads the rest of t
 <code>#!sweet</code> goes back to the sweet-expressions , <code>#!no-sweet</code> reads with the read of Kawa. The rules of
 Kawa of the curly infix parser hold too (keywords name: , symbols between bars , #!optional , v[i]). The square
 brackets alone have the meaning of Kawa with --kawa , or after KAWA-MODE-ON written at the top level of the file (not
-by region inside a list as in curly infix). The parser gives the same code as the one of SRFI 110 for Racket , checked
+by region inside a list as in curly infix) ; there an empty <code>x[]</code> is the Java array type
+(<code>int[](1 2 3)</code>) , and a type after :: is written with a space , <code>:: int[]</code> (the reader of Kawa
+splits <code>::int</code> , an error is shown for <code>::int[]</code>) ; the access to a member after an expression
+is read as in curly infix (<code>(point):x</code> , <code>point():x</code>). The parser gives the same code as the one of SRFI 110 for Racket , checked
 on its 9 programs (and the 7 annotated ones , with the annotation). The Makefile of examples/ converts the files named
 *-sweet+.scm with this parser , the other ones with curly-infix2prefix4kawa.scm.</p>
 <p>The procedure or of Scheme+ is named || in both syntaxes : the reader of SRFI 105 reads || as the symbol of the two
@@ -210,8 +248,10 @@ has the names of (kawa base). <b>A library</b> imports (kawa base) without the n
 <li><b>In a program , an overload of an operator holds for the whole file</b> : write <code>(overload-operator + ...)</code>
 before any use of +.</li>
 <li>A name that ends with a colon is a keyword of Kawa (<code>nbiter: 5000</code>) , except the operators =: and +: of
-Scheme+. A colon inside a name is an access to a member of Kawa (<code>r1:apprentissage</code>).</li>
-<li>(Scheme+) exports <code>int</code> : write the Java type int <code>::&lt;int&gt;</code>.</li>
+Scheme+. A colon inside a name is an access to a member of Kawa (<code>r1:apprentissage</code>) , and so is a colon
+written right after an expression : <code>(point):x</code> , <code>((point):toString)</code> , <code>"abc":length</code>.</li>
+<li>The procedure int of Scheme+ for Racket (the integer part) is named <code>integer-part</code> in Kawa :
+<code>int</code> is the type int of Java (<code>::int</code> , <code>(as int x)</code>).</li>
 <li>Do not name a procedure *init* : Kawa takes it for the constructor of a class (&lt;init&gt; in Java).</li>
 <li>In Kawa , set! of a name never defined at the top level defines it (no error).</li>
 </ul>
@@ -219,7 +259,7 @@ Scheme+. A colon inside a name is an access to a member of Kawa (<code>r1:appren
 <h3>Tests</h3>
 <p><b>make test</b> (or tests/run-tests.sh) converts and runs the tests of Scheme+ for Guile , translated for Kawa ,
 written with SRFI 64 ; <b>make test-compiled</b> (tests/run-tests.sh --compiled) compiles each converted test and runs
-its class ; the files *-sweet+.scm are converted by sweet-infix2prefix4kawa.scm. 729 checks : 716 pass , the 13 others
+its class ; the files *-sweet+.scm are converted by sweet-infix2prefix4kawa.scm. 834 checks : 821 pass , the 13 others
 are known differences of Kawa with Racket : 3 inexact results of Kawa , 1 set! that defines a name , 2 complex numbers of
 the generic log and sqrt of Kawa for -0.0 and +nan.0 (Racket and the annotated code give real numbers) , 7 divisions
 by the exact 0 that give +inf.0 in Kawa (an error in Racket).</p>

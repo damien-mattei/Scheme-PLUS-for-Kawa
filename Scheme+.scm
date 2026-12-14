@@ -19,7 +19,7 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-;; version 22.0
+;; version 22.1
 
 ;; use: (use-modules (Scheme+))
 
@@ -156,7 +156,7 @@
 	&&
 	∣∣
 	\|\| || ; Kawa : the procedure or under its two names (see below)
-	int
+	integer-part ; Kawa : the int of Racket , int is the type int of Java
 	!
 	overload-procedure
 	require-overload-procedure
@@ -302,7 +302,7 @@
 
 
   ;; Guile : the version of Scheme+ (in Racket it is read in info.rkt)
-  (define-early-constant version "22.0")
+  (define-early-constant version "22.1")
 
   (define-early-constant verbose #f) ; otherwise make garbage in curly-infix2prefix4racket
   

@@ -676,6 +676,7 @@
                               (vector-set! row (if (fx< j 0) (fx+ (vector-length row) j) j) e)))
                            #;((and (flomat? c) (fixnum? i) (fixnum? j)) ; flomat : Racket only
                             (mset! c i j e))
+                           ((java-array? c) (java-array-set-2! c i j e)) ; Kawa : a Java array of arrays
                            (else (assignment-argument-2 c i j e))))));)
 
               ;; 3 arguments in [ ]
@@ -684,11 +685,10 @@
                ;; #'(begin
                ;; 	  (display  "<- case 3 : 'parsed-args=") (display 'parsed-args) (newline)
                ;;#'parsed-args);)
-               #'(assignment-argument-3 container					  
-                                        (first parsed-args)
-                                        (second parsed-args)
-                                        (third parsed-args)
-                                        expr));)
+               #'(let ((c container) (args parsed-args) (e expr))
+                   (if (java-array? c) ; Kawa : a Java array of arrays of arrays
+                       (java-array-set-3! c (first args) (second args) (third args) e)
+                       (assignment-argument-3 c (first args) (second args) (third args) e))));)
               
               ;; 4 arguments in [ ]
               ;; T[: i2 : s] , T[i1 : : s] , T[i1 : i3 :] , T[i1 i2 i3 i4]
@@ -1472,6 +1472,10 @@
 	 (string-copy! container-eval
 		       0
 		       expr-eval))
+
+	((java-array? container-eval) ; Kawa : a Java array , {a[:] <- b} copies all of b from the index 0
+	 (java-array-set-2! container-eval slice slice expr-eval))
+
 	(else (error "slicing not allowed with this container"))))
 
 
@@ -1508,6 +1512,9 @@
 	
 	((array? container-eval)
 	 (array-set! container-eval index-eval expr-eval))
+
+	((java-array? container-eval) ; Kawa : a Java array , no negative index (Java refuses them)
+	 (set! (container-eval index-eval) expr-eval))
 
 	(else ;; overloaded
 	 (begin-def

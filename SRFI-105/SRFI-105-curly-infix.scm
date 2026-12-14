@@ -897,10 +897,13 @@
 		  ; keep the datum
 		  #;(set! expression (cons datum ;; normal case
 					 (my-read-delimited-list my-read stop-char port)))
-		  (set! expression (record-datum! (cons datum ;; normal case
-							(my-read-delimited-list my-read stop-char port))
-						  datum
-						  datum-location)))
+		  (set! expression (if (kawa-splice? datum) ; Kawa : x::int[] gives the elements x :: ($bracket-apply$ int)
+				       (append (cdr datum)
+					       (my-read-delimited-list my-read stop-char port))
+				       (record-datum! (cons datum ;; normal case
+							    (my-read-delimited-list my-read stop-char port))
+						      datum
+						      datum-location))))
 	      
 	      (when q-reg
 		;;(display "expression=") (display expression) (newline) ; here we possibly have finished a *quote* region ,pop
@@ -951,8 +954,17 @@
 	   ((char=? c #\[ )  ; Implement f[x] 
 	    (read-char port)
 	    (neoteric-process-tail port
-				   `(bracket-apply ,prefix ,@(my-read-delimited-list neoteric-read-real #\] port))))
+				   (let ((elements (my-read-delimited-list neoteric-read-real #\] port)))
+				     (if (and kawa-mode (null? elements))
+					 `($bracket-apply$ ,prefix) ; Kawa : int[] is the Java array type , as the reader of Kawa
+					 `(bracket-apply ,prefix ,@elements)))))
 	  
+	  ((and (char=? c #\:) (not (symbol? prefix)) (not (number? prefix))) ; Kawa : (f a):b , the access to a member
+	   (let ((result (kawa-member-tail port prefix)))
+	     (if (kawa-splice? result)
+		 result
+		 (neoteric-process-tail port result))))
+
           ((char=? c #\{ )  ; Implement f{x}
             (read-char port)
             (neoteric-process-tail port
@@ -1192,7 +1204,98 @@
 
   (define (curly-infix-read-real port)
     (set! global-port port)
-    (underlying-read curly-infix-read-real port))
+    (let ((datum (underlying-read curly-infix-read-real port)))
+      (kawa-member-tail port
+			(if kawa-mode
+			    (kawa-bracket-tail port datum)
+			    datum))))
+
+  ;; Kawa : the access to a member after an expression , (point):x or (f a):b:c , read as the reader of Kawa does :
+  ;; ($lookup$ datum (quasiquote x)) , in every mode (as a:b , a symbol that Kawa reads as an access). Only after a
+  ;; datum that ends with a delimiter ( ) ] } " ) : a symbol or a number would have read the colon. When the colon
+  ;; is not followed by names (a digit , an other colon , a delimiter) the datum and the token are given back as
+  ;; before , spliced in the enclosing list
+  (define (kawa-member-tail port datum)
+    (let ((c (peek-char port)))
+      (if (and (not (eof-object? datum))
+	       (not (symbol? datum))
+	       (not (number? datum))
+	       (char? c)
+	       (char=? c #\:))
+	  (let* ((token (list->string (read-until-delim port neoteric-delimiters)))
+		 (names (member-names token)))
+	    (if names
+		(let loop ((d datum) (names names))
+		  (if (null? names)
+		      d
+		      (loop (list '$lookup$ d (list 'quasiquote (car names))) (cdr names))))
+		(list kawa-splice-mark datum (identifier->object token))))
+	  datum)))
+
+  ;; ":b:c" -> (b c) , each name starting with a letter , _ , $ or < ; else #f
+  (define (member-names token)
+    (let loop ((parts (split-on-colons (substring token 1 (string-length token)))) (acc '()))
+      (cond ((null? parts) (and (pair? acc) (reverse acc)))
+	    ((and (> (string-length (car parts)) 0)
+		  (let ((c0 (string-ref (car parts) 0)))
+		    (or (char-alphabetic? c0) (memv c0 '(#\_ #\$ #\<)))))
+	     (loop (cdr parts) (cons (string->symbol (car parts)) acc)))
+	    (else #f))))
+
+  (define (split-on-colons str)
+    (let loop ((i 0) (start 0) (acc '()))
+      (cond ((= i (string-length str)) (reverse (cons (substring str start i) acc)))
+	    ((char=? (string-ref str i) #\:) (loop (+ i 1) (+ i 1) (cons (substring str start i) acc)))
+	    (else (loop (+ i 1) start acc)))))
+
+  ;; Kawa : in the mode of Kawa , a [ ... ] written right after a datum (no space between) is read as the reader of Kawa
+  ;; does : ($bracket-apply$ datum ...) : the Java array types int[] , String[] , int[][] , the generic types
+  ;; java.util.List[String] ; a type after :: (::int[] , x::int[]) gives the symbol :: then the type , as Kawa ;
+  ;; outside the mode of Kawa the brackets are parentheses (unchanged)
+  (define (kawa-bracket-tail port datum)
+    (let ((c (peek-char port)))
+      (if (and (not (eof-object? datum))
+	       (char? c)
+	       (char=? c #\[))
+	  (begin
+	    (read-char port)
+	    (kawa-bracket-tail port
+			       (kawa-bracket-apply datum
+						   (my-read-delimited-list curly-infix-read-real #\] port))))
+	  datum)))
+
+  (define (kawa-bracket-apply datum elements)
+    (cond ((kawa-splice? datum) ; ::int[] then [] : the brackets apply to the type , the last element
+	   (let ((before (reverse (cdr (reverse (cdr datum)))))
+		 (type (car (reverse datum))))
+	     (cons kawa-splice-mark
+		   (append before (list (kawa-bracket-apply type elements))))))
+	  ((and (symbol? datum) (kawa-type-after-colons datum))
+	   => (lambda (parts) ; (before-or-#f type)
+		(cons kawa-splice-mark
+		      (append (if (car parts) (list (car parts)) '())
+			      (list (string->symbol "::")
+				    (cons '$bracket-apply$ (cons (cadr parts) elements)))))))
+	  (else
+	   (cons '$bracket-apply$ (cons datum elements)))))
+
+  ;; ::int -> (#f int) , x::int -> (x int) , else #f
+  (define (kawa-type-after-colons sym)
+    (let* ((str (symbol->string sym))
+	   (n (string-length str)))
+      (let loop ((i 0))
+	(cond ((> (+ i 2) n) #f)
+	      ((and (char=? (string-ref str i) #\:)
+		    (char=? (string-ref str (+ i 1)) #\:))
+	       (and (< (+ i 2) n)
+		    (list (and (> i 0) (string->symbol (substring str 0 i)))
+			  (string->symbol (substring str (+ i 2) n)))))
+	      (else (loop (+ i 1)))))))
+
+  ;; the elements x , :: and the type of x::int[] , spliced in the enclosing list by my-read-delimited-list-elements
+  (define kawa-splice-mark (list 'kawa-splice))
+  (define (kawa-splice? datum)
+    (and (pair? datum) (eq? (car datum) kawa-splice-mark)))
 
 
   ;; this is the entry routine
@@ -1207,9 +1310,21 @@
 	       (not (null? (cdr port-src)))
 	       (cadr port-src))
       (set! source (cadr port-src))) ; as given by Racket (a path , or something else in an editor) : the tools compare it to their file
-    (if (null? port-src)
-      (curly-infix-read-real (current-input-port))
-      (curly-infix-read-real (car port-src))))
+    (if (pair? pending-data) ; Kawa : the elements of a splice read at the top level , given back one by one
+	(let ((datum (car pending-data)))
+	  (set! pending-data (cdr pending-data))
+	  datum)
+	(let ((datum (if (null? port-src)
+			 (curly-infix-read-real (current-input-port))
+			 (curly-infix-read-real (car port-src)))))
+	  (if (kawa-splice? datum)
+	      (begin
+		(set! pending-data (cddr datum))
+		(cadr datum))
+	      datum))))
+
+  ;; Kawa : the data still to give back at the top level (a splice : (f): , ::int[])
+  (define pending-data '())
 
   ; Here's a real neoteric reader.
   ; The key part is that it implements [] and {} as delimiters, and
