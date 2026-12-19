@@ -23,6 +23,8 @@
 	all-numbers?
 	ANNOTATION-ON
 	ANNOTATION-OFF
+	LOOPS-ON
+	LOOPS-OFF
 	:print-type
 	is-print-type?
 	ℕ
@@ -213,5 +215,7 @@
 
 	(define-early-constant ANNOTATION-ON 'ANNOTATION-ON)
 	(define-early-constant ANNOTATION-OFF 'ANNOTATION-OFF)
+	(define-early-constant LOOPS-ON 'LOOPS-ON) ; the pragmas of the translation of the loops (SRFI-105 loops)
+	(define-early-constant LOOPS-OFF 'LOOPS-OFF)
 
 ) ; end library

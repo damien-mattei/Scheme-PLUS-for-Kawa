@@ -20,7 +20,7 @@
 ;;     of that type , nor the result of a typed operation (a vector-ref , a call ...) : (fl* v[i] w[j]) ->
 ;;     (orig-* (as double (vector-ref v i)) (as double (vector-ref w j))) , the primitive operation of the JVM ;
 ;;  4. writes the operations : fl+ fx+ ... -> orig-+ (the + of Kawa , even when the program overloads +) ... ; flexp
-;;     flsqrt ... -> java.lang.Math:exp ... ; fx->fl -> (as double ...).
+;;     flsqrt ... -> java.lang.Math:exp ... ; fx->fl -> (as double ...) ; (fx≠ a b) and (fl≠ a b) -> (not (orig-= a b)).
 ;; The source of the program is not changed elsewhere : the same code as Racket before this pass.
 
 ;; Copyright 2026 Damien MATTEI
@@ -230,6 +230,9 @@
       (when (binding? b)
 	(let ((k (result-kind e)))
 	  (cond (k (note! b k))
+		((and (list? e) (= (length e) 4) (eq? (car e) 'if)) ; (if test a b) : the value is a or b
+		 (note-value! b (caddr e) env)
+		 (note-value! b (cadddr e) env))
 		((and (symbol? e) (binding? (lookup e env))) ; the value of another variable : its type at the end
 		 (set-binding-sources! b (cons (lookup e env) (binding-sources b))))
 		(else (set-binding-unknowns! b (+ 1 (binding-unknowns b))))))))
@@ -566,8 +569,10 @@
 		    (cond ((and (memq (car x) fixnum->flonum-ops) (pair? (cdr x)) (null? (cddr x)))
 			   (list 'as 'double (typed-argument (cadr x) 'long (cdar kinds) env)))
 			  (else
-			   (cons (rename (car x))
-				 (map (lambda (a k) (typed-argument a (car k) (cdr k) env)) (cdr x) kinds)))))))
+			   (let ((args (map (lambda (a k) (typed-argument a (car k) (cdr k) env)) (cdr x) kinds)))
+			     (if (and (memq (car x) '(fx≠ fl≠)) (= (length args) 2))
+				 (list 'not (cons 'orig-= args)) ; orig-≠ is a procedure : its arguments would be boxed
+				 (cons (rename (car x)) args))))))))
 	 ((and (memq (car x) '(lambda λ)) (pair? (cdr x)))
 	  (cons (car x) (cons (declared-formals (cadr x)) (rewrite-body (cddr x) (formals-env (cadr x) env) 'obj))))
 	 ((and (eq? (car x) 'define) (pair? (cdr x)) (pair? (cadr x)) (symbol? (car (cadr x))))

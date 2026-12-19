@@ -1092,6 +1092,9 @@
   (define annotation-on-symbol (string->symbol "ANNOTATION-ON"))
   (define annotation-off-symbol (string->symbol "ANNOTATION-OFF"))
 
+  ;; the pragmas LOOPS-ON , LOOPS-OFF (the translation of the loops into loops with arguments in the other versions of
+  ;; Scheme+) : accepted , without effect in Kawa , where the macros for , while and do ... while are the fastest
+  (define (loops-marker? s) (memq s '(LOOPS-ON LOOPS-OFF)))
   (define (annotation-marker? s)
     (or (eq? s annotation-on-symbol)
         (eq? s annotation-off-symbol)))
@@ -1111,7 +1114,7 @@
           ((or (quote-or-quasi? (car s)) ; (quote ...) , (quasiquote ...)
                (SYNTAX-QUOTE-op? (car s))) ; (syntax ...) , (quasisyntax ...) , (quote-syntax ...)
            s)
-          ((annotation-marker? (car s)) (link-form! (remove-annotation-markers (cdr s)) s))
+          ((or (annotation-marker? (car s)) (loops-marker? (car s))) (link-form! (remove-annotation-markers (cdr s)) s))
           #;(else (cons (remove-annotation-markers (car s))
                       (remove-annotation-markers (cdr s))))
           (else (link-cell! (cons (remove-annotation-markers (car s)) ; the copy keeps the locations of the source
@@ -1355,13 +1358,13 @@
   ; after it are dropped (no code follows them). Otherwise the forms will be put in a module by the caller and the
   ; markers stay between the forms.
   (define (insert-top-level-markers-in-module forms)
-    {code <+ (filter (λ (f) (not (annotation-marker? f))) forms)}
+    {code <+ (filter (λ (f) (not (or (annotation-marker? f) (loops-marker? f)))) forms)}
     (cond ((null? code) '()) ; only pragmas , no code
           ((and (null? (cdr code))
                 (pair? (car code))
                 (eq? 'module (car (car code))))
            {modul <+ (car code)}
-           {markers-before <+ (take-while annotation-marker? forms)}
+           {markers-before <+ (take-while (λ (f) (or (annotation-marker? f) (loops-marker? f))) forms)}
            #;(list (append (list (first modul) (second modul) (third modul)) ; (module name language
                          markers-before
                          (cdddr modul))) ; body ...)
@@ -2828,6 +2831,8 @@
           ; a pragma ANNOTATION-ON / ANNOTATION-OFF (a marker left by the reader) : it acts on the rest of the list and
           ; on all that is nested in it, the state of before comes back at the end of the list (parameterize).
           ; The marker itself is removed from the code.
+          ((loops-marker? (first L))
+           (process-lst-for-annot (rest L) ovrld-ht ovrld-ht-n-ary ovrld-ht-proc annot-ht-lst))
           ((annotation-marker? (first L))
            (parameterize ((annotation-active? (eq? (first L) annotation-on-symbol)))
              (process-lst-for-annot (rest L) ovrld-ht ovrld-ht-n-ary ovrld-ht-proc annot-ht-lst)))

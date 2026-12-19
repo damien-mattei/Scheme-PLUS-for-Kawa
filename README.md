@@ -19,7 +19,7 @@
     <p style="text-align: center;"><br>
     </p>
     <h1 style="text-align: center;"><b><span style="color: #000099;">Scheme+</span></b><b><span
-          style="color: #999999;"> <font size="+2">version 22.1 for Kawa Scheme<br>
+          style="color: #999999;"> <font size="+2">version 22.2 for Kawa Scheme<br>
           </font></span></b></h1>
     <p><br>
     </p>
@@ -28,6 +28,14 @@
     The differences are listed below (mainly : &lt;- and := only assign , a variable is defined with &lt;+ , the programs
     are converted by a parser before Kawa runs or compiles them , and the libraries of Scheme+ must be compiled).</p>
     <p><b>Other versions:</b> Scheme+ for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket" target="_blank">Racket</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Guile" target="_blank">Guile</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chicken" target="_blank">CHICKEN</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chez" target="_blank">Chez Scheme</a> and for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Gambit" target="_blank">Gambit</a>.</p>
+
+<h2><u>Changes of version 22.2:</u></h2>
+<p>With the type annotation , {a ≠ b} of two numbers of known types is written (not (= a b)) , and a variable that
+receives (if test a b) is declared with its type when the two values are numbers of the same type : the integers of the
+benchmarks (Syracuse , infix) are about 6 times faster (0.26 s instead of 1.55 s). The pragmas LOOPS-OFF and LOOPS-ON of the other versions of
+Scheme+ (see <a href="https://damien-mattei.github.io/Scheme-PLUS-for-Racket/Scheme-PLUS-for-Racket.html#%28part._loops-annotation%29" target="_blank">the manual</a>)
+are accepted , without effect : Kawa keeps the loops of Scheme+ , that the Java virtual machine compiles well. The
+benchmarks of Scheme+ are in examples/benchmarks.</p>
 
 <h2><u>Changes of version 22.1:</u></h2>
 <p><b>The procedure int of Scheme+ is named integer-part in Kawa</b> (the integer part , an exact integer :
@@ -184,20 +192,30 @@ primitive operations of the JVM. A variable of numbers that receives a value of 
 faster (the product of matrices of the benchmarks : 262 ms with int indexes , 4548 ms with long ones) , but an int has
 32 bits and overflows silently : only on request ,
 never by default (an index of a vector is a good use).</li>
+<li>A long inner loop runs faster in a procedure of its own , with its sum declared (<code>{sum &lt;+ 0.0}</code> before the
+loop for) : the Java virtual machine compiles a procedure called often , but it
+can not always compile a loop while it runs , and then interprets it. The product of matrices 200x200 of the benchmarks ,
+20 times : 36.5 s with three nested loops in one procedure , 1.0 s with the inner loop in its own procedure , without
+(type int i).</li>
 <li>flexp , flsqrt ... are written java.lang.Math:exp ... ; the operations of a flonum and a fixnum stay the macros of
 Scheme+ (the result of the generic operation : {x * 0} is the exact 0).</li>
 <li>A typed value that leaves the typed code (an argument of a procedure , an element of a list , the result of a
 procedure not typed) is made again a number of Kawa (double-&gt;flonum , long-&gt;integer of Scheme+) : a
 java.lang.Double is not equal? to the flonums of Kawa.</li>
 </ul>
-<p>The benchmarks of Scheme+ for Racket (examples/benchmarks) , in ms , compiled (kawa -C) , Kawa 3.1.1 , OpenJDK 21 :</p>
+<p>The loops for , while and do ... while of Scheme+ are not translated into loops with arguments , as the annotation does
+in the other versions of Scheme+ : the Java virtual machine compiles them better with their assigned variables. The
+pragmas LOOPS-OFF and LOOPS-ON of these versions are accepted , without effect.</p>
+<p>The benchmarks of Scheme+ (<a href="examples/benchmarks">examples/benchmarks</a> , translated from Scheme+ for Racket ,
+<b>examples/benchmarks/run-benchmarks.sh</b>) , in ms (the median of 3 elapsed times , on the performance cores of the
+processor) , compiled (kawa -C) , Kawa 3.1.1 , OpenJDK 21 :</p>
 <pre>
-                       Scheme   not annotated            annotated
-                                prefix    infix          prefix    infix
-floats (5 000 000)      1194      1574      492            321       37
-product of matrices    11546     10822    17821           4080     3900
-integers (Syracuse)     1149      1118     1095             75       74
-trapezoids               674       698      693            117      117
+                                  Scheme   not annotated            annotated
+                                           prefix    infix          prefix    infix
+floats (20 000 000)                 7965      8736     1741           1310      100
+product of matrices (200x200 , 20)  7611      7229    19627           1059     1124
+integers (Syracuse , 1 000 000)     4144      4274     4192            827      258
+trapezoids (20 000 000)             3642      3687     2100            587       16
 </pre>
 
 <h3>Sweet-expressions (SRFI 110)</h3>
@@ -259,7 +277,7 @@ written right after an expression : <code>(point):x</code> , <code>((point):toSt
 <h3>Tests</h3>
 <p><b>make test</b> (or tests/run-tests.sh) converts and runs the tests of Scheme+ for Guile , translated for Kawa ,
 written with SRFI 64 ; <b>make test-compiled</b> (tests/run-tests.sh --compiled) compiles each converted test and runs
-its class ; the files *-sweet+.scm are converted by sweet-infix2prefix4kawa.scm. 834 checks : 821 pass , the 13 others
+its class ; the files *-sweet+.scm are converted by sweet-infix2prefix4kawa.scm. 861 checks : 848 pass , the 13 others
 are known differences of Kawa with Racket : 3 inexact results of Kawa , 1 set! that defines a name , 2 complex numbers of
 the generic log and sqrt of Kawa for -0.0 and +nan.0 (Racket and the annotated code give real numbers) , 7 divisions
 by the exact 0 that give +inf.0 in Kawa (an error in Racket).</p>
@@ -282,6 +300,7 @@ numbers , Fibonacci , product of matrices , Newton , if then else , factorial , 
 type annotation , <b>make sweet</b>.</li>
 <li><a href="examples/SssDyna%2B.scm">SssDyna+.scm</a> : the subset sum problem by dynamic programming (an array of
 SRFI 25) , <b>make sssdyna</b>.</li>
+<li><a href="examples/benchmarks">benchmarks/</a> : the benchmarks of Scheme+ , <b>./run-benchmarks.sh</b>.</li>
 <li>The neural network with N hidden layers and its back propagation , in two versions , each one in its directory
 with its library of matrices and its Makefile (<b>make</b> in examples/ builds them too) :
 <ul>
