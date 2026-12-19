@@ -19,7 +19,7 @@
     <p style="text-align: center;"><br>
     </p>
     <h1 style="text-align: center;"><b><span style="color: #000099;">Scheme+</span></b><b><span
-          style="color: #999999;"> <font size="+2">version 22.2 for Kawa Scheme<br>
+          style="color: #999999;"> <font size="+2">version 23.0 for Kawa Scheme<br>
           </font></span></b></h1>
     <p><br>
     </p>
@@ -29,7 +29,7 @@
     are converted by a parser before Kawa runs or compiles them , and the libraries of Scheme+ must be compiled).</p>
     <p><b>Other versions:</b> Scheme+ for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Racket" target="_blank">Racket</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Guile" target="_blank">Guile</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chicken" target="_blank">CHICKEN</a> , for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Chez" target="_blank">Chez Scheme</a> and for <a href="https://github.com/damien-mattei/Scheme-PLUS-for-Gambit" target="_blank">Gambit</a>.</p>
 
-<h2><u>Changes of version 22.2:</u></h2>
+<h2><u>Changes of version 23.0:</u></h2>
 <p>With the type annotation , {a ≠ b} of two numbers of known types is written (not (= a b)) , and a variable that
 receives (if test a b) is declared with its type when the two values are numbers of the same type : the integers of the
 benchmarks (Syracuse , infix) are about 6 times faster (0.26 s instead of 1.55 s). The pragmas LOOPS-OFF and LOOPS-ON of the other versions of
