@@ -8,3 +8,4 @@
 
 # the classes compiled by Kawa (make)
 *.class
+examples/benchmarks/r7rs/.bench/
